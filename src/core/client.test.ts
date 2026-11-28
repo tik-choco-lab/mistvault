@@ -303,7 +303,7 @@ describe('EscrowClient', () => {
       await expect(client.fetchLatest(vector.input.app, vector.input.roomId)).rejects.toThrow('head verification')
       transport.head = fixture()
       const keys = await deriveEscrowKeys('other-app', vector.input.roomId)
-      const { buildHead } = await import('./head')
+      const { buildHead } = await import('./head.js')
       transport.head = await buildHead({ ...keys, slot: vector.slot }, {
         seq: 1, parent: null, cid: vector.head_signed.cid, size: 46, sha256: fixture().sha256, comp: 'none', schema: 'test/1',
       })
@@ -326,7 +326,7 @@ describe('restore limits and authenticated context', () => {
     const transport = new FakeTransport()
     const keys = await deriveEscrowKeys(vector.input.app, vector.input.roomId)
     const { sig: _sig, ...unsigned } = fixture()
-    const { signHead } = await import('./head')
+    const { signHead } = await import('./head.js')
     transport.head = await signHead({ ...unsigned, seq: 2 }, keys)
     transport.blobs.set(vector.head_signed.cid, fromHex(vector.blob_hex))
     const client = new EscrowClient(transport, 'escrow')

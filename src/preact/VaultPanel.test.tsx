@@ -1,4 +1,4 @@
-﻿// @vitest-environment happy-dom
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
@@ -75,7 +75,7 @@ it('validates a typed code, requires confirmation and enables an off vault after
   expect(input.getAttribute('aria-invalid')).toBe('true')
   expect(controller.importCode).not.toHaveBeenCalled()
   fill(input, code.toUpperCase())
-  act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+  act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
   const prompt = root.querySelector<HTMLElement>('[role=group]')!
   expect(root.querySelector('.mv-panel')?.firstElementChild).toBe(prompt)
   expect(prompt.getAttribute('aria-label')).toContain('Your local data stays on this device')
@@ -234,7 +234,7 @@ it('supports importing another code and dismissing the editor with Escape', () =
   act(() => { details('Vault code').open = true; button('Import another code').click() })
   const input = root.querySelector<HTMLInputElement>('.mv-import input')!
   expect(document.activeElement).toBe(input)
-  act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
   expect(root.querySelector('.mv-import input')).toBeNull()
   expect(document.activeElement).toBe(button('Import another code'))
 })

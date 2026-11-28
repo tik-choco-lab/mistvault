@@ -41,7 +41,7 @@ it('copies queued messages, bounds the queue and message size, and routes room e
 })
 it('shares downloads by CID across handles and evicts settled requests', async () => {
   const { options, transport } = setup()
-  let finish!: (bytes: Uint8Array) => void
+  let finish!: (bytes: Uint8Array<ArrayBuffer>) => void
   options.storageGet.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
   const second = createMistVaultTransport(options), first = transport.storageGet(' cid ')
   expect(second.storageGet('cid')).toBe(first)

@@ -116,7 +116,7 @@ describe('escrow vectors and cryptography', () => {
 })
 
  it('signs the byte-exact delete vector and rejects an untrusted current head', async () => {
-  const { signDelete, deleteSigningPayload } = await import('./head')
+  const { signDelete, deleteSigningPayload } = await import('./head.js')
   const keys = await deriveEscrowKeys(vector.input.app, vector.input.roomId)
   expect(await signDelete({ ...vector.head_signed }, keys)).toEqual({
     slot: deleteVector.request.slot, seq: deleteVector.request.seq, head: deleteVector.request.head, sig: deleteVector.request.sig,
