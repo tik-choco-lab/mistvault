@@ -7,10 +7,10 @@
 ## 安装
 
 ```sh
-npm install github:tik-choco-lab/mistvault
+npm install @tik-choco/mistvault
 ```
 
-Git 依赖通过 `prepare` 自动构建，`dist/` 不纳入版本控制。开发时运行 `npm install`、`npm run build` 和 `npm test`。
+`dist/` 不纳入版本控制。开发时运行 `npm install`、`npm run build` 和 `npm test`。
 
 ```ts
 import { createVault, createMistVaultTransport } from '@tik-choco/mistvault'

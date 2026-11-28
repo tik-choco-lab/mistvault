@@ -7,10 +7,10 @@ TypeScript アプリ向けの分散保管庫ライブラリーです。ブラウ
 ## 導入
 
 ```sh
-npm install github:tik-choco-lab/mistvault
+npm install @tik-choco/mistvault
 ```
 
-Git 依存として導入すると `prepare` がビルドします。`dist/` は Git 管理対象外です。開発時は `npm install`、`npm run build`、`npm test` を実行してください。
+`dist/` は Git 管理対象外です。開発時は `npm install`、`npm run build`、`npm test` を実行してください。
 
 ```ts
 import { createVault, createMistVaultTransport } from '@tik-choco/mistvault'

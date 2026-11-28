@@ -1,6 +1,6 @@
 {
   "name": "@tik-choco/mistvault",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browser-encrypted distributed vaults with portable transport and optional Preact controls.",
   "type": "module",
   "license": "MPL-2.0",
@@ -47,5 +47,8 @@
     "preact": {
       "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

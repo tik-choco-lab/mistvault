@@ -7,10 +7,10 @@ Browser-encrypted distributed vaults for TypeScript applications. Compatible wit
 ## Install
 
 ```sh
-npm install github:tik-choco-lab/mistvault
+npm install @tik-choco/mistvault
 ```
 
-Git dependencies compile through `prepare`. Generated `dist/` files are excluded from Git. For development, run `npm install`, `npm run build`, and `npm test`.
+Generated `dist/` files are excluded from Git. For development, run `npm install`, `npm run build`, and `npm test`.
 
 ## Connect an application
 
