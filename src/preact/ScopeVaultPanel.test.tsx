@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { createScopeVault } from '../scopeVault.js'
@@ -8,9 +8,11 @@ import { ScopeVaultPanel, VaultPanel } from './index.js'
 import { app, harness } from '../testing/regression-helpers.js'
 
 const root = document.createElement('div')
+beforeEach(() => { document.body.append(root) })
 const controllers: { dispose(): void }[] = []
 afterEach(() => {
   act(() => { render(null, root) })
+  root.remove()
   for (const v of controllers.splice(0)) v.dispose()
 })
 function button(label: string) {

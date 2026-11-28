@@ -1,6 +1,6 @@
 # mistvault
 
-面向 TypeScript 应用的分布式保管库。数据在浏览器中加密，通过 mistl 的 `tc-escrow v1` 协议保存。核心没有运行时依赖；可选的设置面板使用 Preact 10。
+面向 TypeScript 应用的分布式保管库。数据在浏览器中加密，通过 mistl 的 `tc-escrow v1` 协议保存。核心没有运行时依赖；可选的设置面板使用不依赖框架的 Web Components，并提供 Preact 10 封装。
 
 [English / 完整 API](README.md) · [日本語](README.ja.md)
 
@@ -43,6 +43,44 @@ import '@tik-choco/mistvault/ui.css'
 如果应用在面板挂载前读取了设备链接，可将私下保存的代码传给 `pendingCode`。确认导入或取消后，`onPendingHandled(result)` 会收到 `"imported"` 或 `"cancelled"`；请在回调中清除 `pendingCode`。关闭无效代码提示也会返回 `"cancelled"`。保管库关闭时确认导入，会以自动模式启用保管库。
 
 通过 `--mv-fg`、`--mv-muted`、`--mv-border`、`--mv-accent` 和 `--mv-bg` 调整颜色。布局会在窄屏换行，并遵循系统的明暗主题。
+
+## Web Components
+
+导入 `@tik-choco/mistvault/elements` 即可注册不依赖 UI 框架的 `<mistvault-panel>` 和 `<mistvault-scope-panel>`。两者均使用 Light DOM。`./preact` 面板是这些元素的轻量封装。`./elements.css` 和 `./ui.css` 提供相同样式。
+
+自 0.3.0 起，`VaultPanel` 和 `ScopeVaultPanel` 保留原有的 Preact props 与回调，但根节点由 `<section>` 改为 `<mistvault-panel>` 和 `<mistvault-scope-panel>` 宿主元素。`.mv-panel` 对应的 section 现在位于宿主的 Light DOM 内。请调整依赖旧根节点的直接子元素 CSS 选择器、布局规则和 DOM 查询。
+
+面板在客户端渲染，服务端渲染（SSR）不会生成内部控件。请在原生 `HTMLElement` 和 `customElements` 可用的浏览器中导入并挂载面板。在没有 DOM 的环境中导入 `./elements` 或 `./preact` 不会报错，但如果导入时原生 `HTMLElement` 不可用，元素类会使用备用基类，之后即使安装 DOM 并调用 `defineMistvaultElements()`，也无法在同一模块运行环境中注册这些元素。请使用独立的浏览器运行环境，或延迟导入 UI 直到 DOM 可用。
+
+原生 HTML（将软件包的 `dist/` 目录部署到 `/vendor/mistvault/`）：
+
+```html
+<link rel="stylesheet" href="/vendor/mistvault/preact/ui.css">
+<mistvault-panel id="settings" locale="zh-CN" app-name="笔记本"></mistvault-panel>
+<script type="module">
+  import '/vendor/mistvault/elements/index.js'
+  import { vault } from './vault.js'
+  document.querySelector('#settings').controller = vault
+</script>
+```
+
+React（通过 `vault` 传入应用控制器的 JSX 示例）：
+
+```jsx
+import { useLayoutEffect, useRef } from 'react'
+import '@tik-choco/mistvault/elements'
+import '@tik-choco/mistvault/elements.css'
+
+function Settings({ vault }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => { ref.current.controller = vault }, [vault])
+  return <mistvault-panel ref={ref} locale="zh-CN" app-name="笔记本" />
+}
+```
+
+请将 `controller`、`extraRooms` 和 `pendingCode` 设为 JavaScript 属性，而不是 HTML 特性。`locale` 和 `appName` 也支持字符串特性 `locale` 和 `app-name`。冒泡事件 `mistvault-pending-handled` 的 `detail` 为 `"imported"` 或 `"cancelled"`，请在监听器中清除 `pendingCode`。`<mistvault-scope-panel>` 接受 `vault` 属性和可选的 `locale`。在 Vue 中可通过 `:controller.prop="vault"` 绑定属性。
+
+可使用共享主题变量 `--mist-fg`、`--mist-bg`、`--mist-muted`、`--mist-border`、`--mist-accent` 和 `--mist-error`；对应的 `--mv-*` 覆盖值优先。
 
 ## 个人代码与房间
 

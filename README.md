@@ -1,6 +1,6 @@
 # mistvault
 
-Browser-encrypted distributed vaults for TypeScript applications. Compatible with the `tc-escrow v1` protocol served by mistl. The portable core has no runtime dependencies; the settings panel optionally uses Preact 10.
+Browser-encrypted distributed vaults for TypeScript applications. Compatible with the `tc-escrow v1` protocol served by mistl. The portable core has no runtime dependencies; optional framework-independent settings panels use Web Components, with Preact 10 wrappers available.
 
 [日本語](README.ja.md) · [中文](README.zh.md)
 
@@ -73,6 +73,44 @@ export const Settings = ({ vault }: { vault: VaultController }) =>
 If the application consumes a device link before mounting the panel, pass its privately retained code as `pendingCode`. The panel asks for confirmation, then calls `onPendingHandled(result)` with `"imported"` or `"cancelled"`; clear `pendingCode` in that callback. Invalid supplied codes can be dismissed and report `"cancelled"`. A failed import remains available for retry. Importing a code while the vault is off turns it on in automatic mode after confirmation.
 
 Set `--mv-fg`, `--mv-muted`, `--mv-border`, `--mv-accent`, and `--mv-bg` to match your application. Controls wrap at narrow widths and follow the system color scheme. Multiple panels can coexist without duplicate control IDs.
+
+## Web Components
+
+Import `@tik-choco/mistvault/elements` to register `<mistvault-panel>` and `<mistvault-scope-panel>` without a UI framework. Both use light DOM. The `./preact` panels are thin wrappers around these elements. `./elements.css` and `./ui.css` provide the same styles.
+
+Since 0.3.0, `VaultPanel` and `ScopeVaultPanel` keep their Preact props and callbacks, but render `<mistvault-panel>` and `<mistvault-scope-panel>` hosts instead of a root `<section>`. The `.mv-panel` section is now inside the host in light DOM. Update direct-child CSS selectors, layout rules and DOM queries that relied on the previous root.
+
+The panels are client-rendered: server-side rendering (SSR) does not produce their inner controls. Import and mount them in a browser with native `HTMLElement` and `customElements` available. Importing `./elements` or `./preact` without a DOM is safe, but if native `HTMLElement` is unavailable at import time, the element classes use a fallback base and cannot be registered later in the same module runtime, even by calling `defineMistvaultElements()` after installing a DOM. Use a separate browser runtime or defer the UI import until the DOM is available.
+
+Plain HTML (serve the package's `dist/` directory at `/vendor/mistvault/`):
+
+```html
+<link rel="stylesheet" href="/vendor/mistvault/preact/ui.css">
+<mistvault-panel id="settings" locale="en" app-name="Notebook"></mistvault-panel>
+<script type="module">
+  import '/vendor/mistvault/elements/index.js'
+  import { vault } from './vault.js'
+  document.querySelector('#settings').controller = vault
+</script>
+```
+
+React (JSX, with the application controller passed as `vault`):
+
+```jsx
+import { useLayoutEffect, useRef } from 'react'
+import '@tik-choco/mistvault/elements'
+import '@tik-choco/mistvault/elements.css'
+
+function Settings({ vault }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => { ref.current.controller = vault }, [vault])
+  return <mistvault-panel ref={ref} locale="en" app-name="Notebook" />
+}
+```
+
+Set `controller`, `extraRooms` and `pendingCode` as JavaScript properties, not attributes. `locale` and `appName` also accept the `locale` and `app-name` string attributes. Listen for the bubbling `mistvault-pending-handled` event; its `detail` is `"imported"` or `"cancelled"`. Clear `pendingCode` in the listener. For `<mistvault-scope-panel>`, set its `vault` property and optional `locale`. In Vue, use a property binding such as `:controller.prop="vault"`.
+
+Set shared theme variables `--mist-fg`, `--mist-bg`, `--mist-muted`, `--mist-border`, `--mist-accent` and `--mist-error`; corresponding `--mv-*` overrides take precedence.
 
 ## Personal code and provider room
 

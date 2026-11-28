@@ -1,6 +1,6 @@
 # mistvault
 
-TypeScript アプリ向けの分散保管庫ライブラリーです。ブラウザー内で暗号化し、mistl の `tc-escrow v1` プロトコルで保存します。コアに実行時依存はなく、設定 UI は任意で Preact 10 を利用できます。
+TypeScript アプリ向けの分散保管庫ライブラリーです。ブラウザー内で暗号化し、mistl の `tc-escrow v1` プロトコルで保存します。コアに実行時依存はなく、任意の設定 UI はフレームワークに依存しない Web Components で提供し、Preact 10 用のラッパーも利用できます。
 
 [English / API 一覧](README.md) · [中文](README.zh.md)
 
@@ -43,6 +43,44 @@ import '@tik-choco/mistvault/ui.css'
 パネルの表示前に端末用リンクを読み取った場合は、非公開に保持したコードを `pendingCode` に渡せます。確認後またはキャンセル後に `onPendingHandled(result)` が `"imported"` または `"cancelled"` を受け取るので、その中で `pendingCode` をクリアしてください。不正なコードを閉じた場合も `"cancelled"` になります。無効時にコードを読み込むと、確認後に自動モードで有効になります。
 
 配色は `--mv-fg`、`--mv-muted`、`--mv-border`、`--mv-accent`、`--mv-bg` で調整できます。狭い画面で折り返し、システムのライト・ダーク設定に従います。
+
+## Web Components
+
+`@tik-choco/mistvault/elements` を読み込むと、フレームワーク不要の `<mistvault-panel>` と `<mistvault-scope-panel>` が登録されます。どちらもライト DOM を使います。`./preact` のパネルはこれらの薄いラッパーです。`./elements.css` と `./ui.css` は同じスタイルを提供します。
+
+0.3.0 から、`VaultPanel` と `ScopeVaultPanel` の Preact の props とコールバックはそのままですが、ルート要素は `<section>` からそれぞれ `<mistvault-panel>` と `<mistvault-scope-panel>` のホスト要素に変わります。`.mv-panel` の section はホスト内のライト DOM に配置されます。従来のルート要素に依存する直接子セレクター、レイアウト指定、DOM の検索処理は調整してください。
+
+パネルはクライアント側で描画され、サーバーサイドレンダリング（SSR）では内部のコントロールは生成されません。ネイティブの `HTMLElement` と `customElements` が利用可能なブラウザーで読み込み、マウントしてください。DOM のない環境でも `./elements` や `./preact` の読み込み自体は可能ですが、読み込み時にネイティブの `HTMLElement` がなければ要素クラスは代替の基底クラスを使うため、その後 DOM を導入して `defineMistvaultElements()` を呼んでも同じモジュール実行環境では登録できません。別のブラウザー実行環境を使うか、DOM が利用可能になるまで UI の読み込みを遅らせてください。
+
+通常の HTML（パッケージの `dist/` を `/vendor/mistvault/` で配信する場合）:
+
+```html
+<link rel="stylesheet" href="/vendor/mistvault/preact/ui.css">
+<mistvault-panel id="settings" locale="ja" app-name="ノート"></mistvault-panel>
+<script type="module">
+  import '/vendor/mistvault/elements/index.js'
+  import { vault } from './vault.js'
+  document.querySelector('#settings').controller = vault
+</script>
+```
+
+React（アプリのコントローラーを `vault` として渡す JSX の例）:
+
+```jsx
+import { useLayoutEffect, useRef } from 'react'
+import '@tik-choco/mistvault/elements'
+import '@tik-choco/mistvault/elements.css'
+
+function Settings({ vault }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => { ref.current.controller = vault }, [vault])
+  return <mistvault-panel ref={ref} locale="ja" app-name="ノート" />
+}
+```
+
+`controller`、`extraRooms`、`pendingCode` は属性ではなく JavaScript のプロパティで指定します。`locale` と `appName` は文字列属性 `locale`、`app-name` でも指定できます。バブリングする `mistvault-pending-handled` イベントの `detail` は `"imported"` または `"cancelled"` です。リスナー内で `pendingCode` をクリアしてください。`<mistvault-scope-panel>` には `vault` プロパティと任意の `locale` を指定します。Vue では `:controller.prop="vault"` のようにプロパティをバインドできます。
+
+共通テーマ変数 `--mist-fg`、`--mist-bg`、`--mist-muted`、`--mist-border`、`--mist-accent`、`--mist-error` に対応し、個別の `--mv-*` が優先されます。
 
 ## コードとルーム
 

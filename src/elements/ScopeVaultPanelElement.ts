@@ -1,0 +1,36 @@
+import { vaultMessage } from '../i18n.js'
+import type { ScopeVault, ScopeVaultView } from '../scopeVault.js'
+import { PanelElement } from './PanelElement.js'
+import { RoomControls } from './RoomControls.js'
+import { selectInput } from './dom.js'
+
+export class ScopeVaultPanelElement extends PanelElement<ScopeVaultView, ScopeVault> {
+  private notice = ''
+  private rooms = new RoomControls(() => this.render())
+  get vault() { return this.source }
+  set vault(value: ScopeVault | undefined) { this.source = value }
+  connectedCallback() { this.upgradeProperties(['vault', 'locale']); super.connectedCallback() }
+
+  protected renderPanel(view: ScopeVaultView, vault: ScopeVault) {
+    const t = (key: Parameters<typeof vaultMessage>[1]) => vaultMessage(this.locale, key)
+    const n = this.dom.node, busy = view.mode === 'off' || view.status === 'saving' || view.status === 'restoring'
+    const copyRoom = async () => {
+      try { await navigator.clipboard.writeText(view.room); this.notice = t('copied') }
+      catch { this.notice = t('copyError') }
+      this.render()
+    }
+    this.dom.finish(n('panel', 'section', { className: 'mv-panel mv-stack', attrs: { 'aria-label': t('title') } }, n('title', 'h2', {}, t('title')),
+      n('status-card', 'div', { className: 'mv-status-card' }, n('status', 'div', { className: 'mv-status-text', attrs: { role: 'status', 'data-state': view.status } },
+        n('status-title', 'strong', {}, t(`status_${view.status}`)), !!view.error && n('status-error', 'span', { className: 'mv-error' }, view.error)),
+      n('status-actions', 'div', { className: 'mv-actions' },
+        n('save', 'button', { type: 'button', disabled: busy, onclick: () => { void vault.saveNow() } }, t('save')),
+        n('restore', 'button', { type: 'button', disabled: busy, onclick: () => { void vault.restoreNow() } }, t('restore')))),
+      n('settings', 'div', { className: 'mv-stack' }, this.rooms.render(this.dom, { locale: this.locale, mode: view.mode, room: view.config.room,
+        controller: vault, disableUnchanged: !!view.config.by, onInvalid: () => { this.notice = t('invalidRoom'); this.render() } })),
+      view.mode !== 'off' && n('room', 'div', { className: 'mv-room' }, n('room-row', 'div', { className: 'mv-room-row' },
+        n('room-label', 'label', {}, t('room'), n('room-input', 'input', { readOnly: true, value: view.room, placeholder: t('roomPending'), onfocus: selectInput })),
+        n('room-copy', 'button', { type: 'button', disabled: !view.room, onclick: () => { void copyRoom() } }, t('copy'))),
+        n('room-hint', 'p', { className: 'mv-muted mv-hint' }, t('scopeRoomHint'))),
+      !!this.notice && n('notice', 'p', { className: 'mv-notice', attrs: { role: 'status' } }, this.notice)))
+  }
+}

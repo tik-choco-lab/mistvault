@@ -1,7 +1,7 @@
 {
   "name": "@tik-choco/mistvault",
-  "version": "0.2.0",
-  "description": "Browser-encrypted distributed vaults with portable transport and optional Preact controls.",
+  "version": "0.3.0",
+  "description": "Browser-encrypted distributed vaults with portable transport and optional framework-independent Web Components UI.",
   "type": "module",
   "license": "MPL-2.0",
   "repository": {
@@ -19,6 +19,11 @@
       "types": "./dist/preact/index.d.ts",
       "default": "./dist/preact/index.js"
     },
+    "./elements": {
+      "types": "./dist/elements/index.d.ts",
+      "default": "./dist/elements/index.js"
+    },
+    "./elements.css": "./dist/preact/ui.css",
     "./ui.css": "./dist/preact/ui.css"
   },
   "files": [
@@ -34,7 +39,7 @@
     "prepare": "npm run build"
   },
   "devDependencies": {
-    "@tik-choco/mistai": "github:tik-choco-lab/mistai",
+    "@tik-choco/mistai": "^0.10.5",
     "happy-dom": "^21.0.4",
     "preact": "^10.29.1",
     "typescript": "~6.0.2",

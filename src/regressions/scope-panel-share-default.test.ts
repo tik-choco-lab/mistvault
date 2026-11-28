@@ -12,6 +12,7 @@ it('allows a user to share the current personal escrow default from the scope se
     transport: h.provider, storage: h.storage, defaultConfig: () => ({ mode: 'custom', room: 'personal-escrow-room' }) })
   const broadcast = vi.fn()
   const off = vault.onConfig(broadcast)
+  document.body.append(root)
   try {
     act(() => { render(element(ScopeVaultPanel, { vault, locale: 'en' }), root) })
     const apply = [...root.querySelectorAll('button')].find(button => button.textContent === 'Apply')!
@@ -20,6 +21,7 @@ it('allows a user to share the current personal escrow default from the scope se
     expect(broadcast).toHaveBeenCalledExactlyOnceWith({ mode: 'custom', room: 'personal-escrow-room', rev: 1, by: 'local' })
   } finally {
     act(() => { render(null, root) })
+    root.remove()
     off()
     vault.dispose()
   }
