@@ -19,7 +19,8 @@ export const en = {
   status_restoring: 'Restoring…', status_saving: 'Saving…', status_saved: 'Saved', status_restored: 'Restored',
   status_upToDate: 'Up to date', status_error: 'Vault operation failed',
 } as const
-export type VaultMessages = Record<keyof typeof en, string>
+type ScopeMessage = 'scopeRoomHint' | 'extraRooms' | 'copyAll' | 'invalidRoom'
+export type VaultMessages = Record<Exclude<keyof typeof en, ScopeMessage>, string> & Partial<Record<ScopeMessage, string>>
 export const ja: VaultMessages = {
   title: '分散保管庫',
   scopeRoomHint: 'このルームを mistl の「ストレージ → エスクロー」に追加してください。', extraRooms: '追加の mistl ルーム', copyAll: 'すべてのルームをコピー', invalidRoom: 'mistl ルームが無効です。',
@@ -92,5 +93,5 @@ export function resolveLocale(locale = globalThis.navigator?.language ?? 'en'): 
   return 'en'
 }
 export function vaultMessage(locale: string | undefined, key: keyof VaultMessages, values: Record<string, string | number> = {}): string {
-  return messages[resolveLocale(locale)][key].replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match))
+  return (messages[resolveLocale(locale)][key] ?? en[key]).replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match))
 }

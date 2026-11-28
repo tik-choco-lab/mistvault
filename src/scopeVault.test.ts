@@ -116,12 +116,21 @@ it('prefers a shared revision-zero config over a provisional default and retains
 it('accepts the edge of the peer revision window and advances the window after adoption', () => {
   const v = scope('revision-window', harness(), { defaultConfig: off })
   const config = { ...off(), by: 'peer', rev: 1000 }
-  expect(v.receiveConfig({ ...config, rev: 1001 }, 'peer')).toBe(false)
   expect(v.receiveConfig(config, 'peer')).toBe(true)
   expect(v.receiveConfig({ ...config, rev: 2001 }, 'peer')).toBe(false)
   expect(v.receiveConfig({ ...config, rev: 2000 }, 'peer')).toBe(true)
   expect(v.configure('auto')).toBe(true)
   expect(v.getView().config.rev).toBe(2001)
+})
+
+it('accepts a high first authored config on a fresh scope but still bounds later advances', () => {
+  const v = scope('fresh-revision', harness(), { defaultConfig: off })
+  const config = { ...off(), by: 'peer', rev: 50000 }
+  expect(v.getView().config.by).toBe('')
+  expect(v.receiveConfig({ ...config, rev: Number.MAX_SAFE_INTEGER - 1000 }, 'peer')).toBe(false)
+  expect(v.receiveConfig(config, 'peer')).toBe(true)
+  expect(v.receiveConfig({ ...config, rev: 51001 }, 'peer')).toBe(false)
+  expect(v.receiveConfig({ ...config, rev: 51000 }, 'peer')).toBe(true)
 })
 
 it('can edit and share a persisted configuration at the previous revision ceiling', () => {
@@ -264,7 +273,7 @@ it('releases the transport and browser lock at the disposal deadline even if the
   try {
     v.dispose()
     await vi.waitFor(() => expect(h.adapter.snapshot).toHaveBeenCalledOnce())
-    expect(held).toBe(true)
+    await vi.waitFor(() => expect(held).toBe(true))
     await vi.advanceTimersByTimeAsync(10000)
     expect(held).toBe(false)
     expect(h.provider.leave).toHaveBeenCalledExactlyOnceWith(custom().room)

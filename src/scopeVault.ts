@@ -181,7 +181,7 @@ export function openScopeVault<S>(o: Omit<ScopeVaultOptions<S>, 'transport'>, ac
       const next = parseConfig(value, roomId)
       if (!next || !newer(next, cfg)) return false
       // Bound each peer advance and reserve safe integer revisions for local edits.
-      if (next.rev - cfg.rev > CFG_STEP || next.rev >= peerRevisionLimit) return false
+      if ((cfg.by && next.rev - cfg.rev > CFG_STEP) || next.rev >= peerRevisionLimit) return false
       adopt(next); return true
     },
     onConfig(cb) { configListeners.add(cb); return () => { configListeners.delete(cb) } },

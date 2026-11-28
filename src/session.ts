@@ -25,12 +25,13 @@ function sessionTransport(source: EscrowTransport, signal: AbortSignal): EscrowT
 interface Session {
   code: string; client?: EscrowClient; keys?: EscrowKeys; initialized: boolean; applying: boolean
   writer: boolean; lockAbort: AbortController; release?: () => void
-  saving: boolean; collecting: Set<string>
+  saving: boolean; collecting: Set<string>; mutations: Set<Promise<void>>
   off?: () => void; releaseTransport?: () => void; poll?: ReturnType<typeof setInterval>
   trailing?: Timer; maximum?: Timer; retry?: Timer; gc?: Promise<void>
-  collect?: () => void
+  collect?: () => void; collectOnIdle?: boolean; yieldGc?: () => void
   reconnect?: Timer; reconnectDelay: number
 }
+const gcLocks = new Map<string, { yield(): void; done: Promise<void> }>()
 type Destination = Pick<VaultSettings, 'mode' | 'room' | 'code'>
 export interface TransportLease { transport: EscrowTransport; release?(): void; providerFound?(): void }
 export type AcquireTransport = (room: string, hasProvider: () => boolean) => TransportLease
@@ -77,6 +78,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     }
   }
   type EditStamp = { version: number; token?: string }
+  type Captured = { snapshot: Promise<S>; edits: EditStamp }
   const stamp = (): EditStamp => ({ version: state.editVersion ?? 0, token: state.editToken })
   const persist = (clear?: EditStamp) => {
     const shared = sharedState()
@@ -111,7 +113,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     const old = session; session = undefined; pendingParts = 0
     if (!old) return
     clearWrites(old); clearTimeout(old.retry); clearTimeout(old.reconnect); clearInterval(old.poll)
-    old.off?.(); old.lockAbort.abort(); old.release?.(); old.client?.dispose(); old.releaseTransport?.()
+    old.off?.(); old.lockAbort.abort(); old.release?.(); old.yieldGc?.(); old.client?.dispose(); old.releaseTransport?.()
   }
   const fail = (s: Session, e: unknown) => {
     if (!active(s) || disposed) return
@@ -121,27 +123,43 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     clearTimeout(s.retry)
     s.retry = setTimeout(() => { s.retry = undefined; void enqueue(s, async () => { await restore(s); if (state.dirty) await save(s) }) }, 60000)
   }
+  async function settle(s: Session, running: Promise<void>) {
+    if (!o.workQueues) { await running; return }
+    const signal = s.lockAbort.signal
+    let abort!: () => void
+    const retired = new Promise<void>(resolve => { abort = resolve; if (signal.aborted) resolve(); else signal.addEventListener('abort', abort, { once: true }) })
+    try { await Promise.race([running, retired]) }
+    finally {
+      signal.removeEventListener('abort', abort)
+      // Uncancellable adapter writes must finish before a replacement can use the store.
+      if (signal.aborted) await Promise.allSettled(s.mutations)
+    }
+  }
   function enqueue(s: Session, work: () => Promise<void>): Promise<void> {
     const previous = queues.get(o.lockName) ?? Promise.resolve()
+    const background = gcLocks.get(o.lockName)
+    background?.yield()
     const next = previous.then(async () => {
+      await background?.done.catch(() => {})
       if (!active(s)) return
       const locks = globalThis.navigator?.locks
-      if (!locks || !o.isWriter || !o.isWriter()) { await work(); return }
-      // The realtime election can move between tabs. A scoped writer holds the
-      // browser lock for this job, including any part collection it started.
+      if (!locks || !o.isWriter || !o.isWriter()) { await settle(s, work()); return }
       let running: Promise<void> | undefined
       await locks.request(o.lockName, { ifAvailable: true }, async lock => {
         if (!active(s)) return
         s.writer = !!lock
         const release = new Promise<void>(resolve => { s.release = resolve })
         try {
-          running = work().then(() => s.gc)
+          running = work()
           await Promise.race([running, release])
         } finally { s.writer = false; s.release = undefined }
       })
-      await running
+      if (running) await settle(s, running)
     }).catch(e => fail(s, e)).finally(() => {
-      if (queues.get(o.lockName) === next) queues.delete(o.lockName)
+      if (queues.get(o.lockName) === next) {
+        queues.delete(o.lockName)
+        if (s.collectOnIdle) { s.collectOnIdle = false; s.collect?.() }
+      }
     })
     queues.set(o.lockName, next)
     return next
@@ -160,88 +178,137 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   function partContext(s: Session): PartContext<S> {
     return { adapter: adapter.parts!, app: o.app, code: s.code, client: s.client!, state,
       active: () => active(s), persist: () => { if (active(s)) persist() }, collecting: s.collecting,
-      canUpload: o.isWriter && (() => canWrite(s) && s.initialized), canCollect: () => !s.saving && canWrite(s), now, partGcGraceMs: o.partGcGraceMs }
+      canUpload: o.isWriter && (() => canWrite(s) && s.initialized), canCollect: () => !disposed && !s.saving && canWrite(s), now, partGcGraceMs: o.partGcGraceMs }
+  }
+  async function mutate(s: Session, work: () => void | Promise<void>) {
+    if (!active(s) || disposed) return
+    const pending = Promise.resolve(work())
+    s.mutations.add(pending)
+    try { await pending } finally { s.mutations.delete(pending) }
   }
   async function apply(s: Session, value: S) {
-    if (!active(s)) return
-    let pending: void | Promise<void>
-    s.applying = true
-    try { pending = adapter.apply(value) } finally { s.applying = false }
-    await pending
+    await mutate(s, () => {
+      s.applying = true
+      try { return adapter.apply(value) } finally { s.applying = false }
+    })
   }
-  async function restore(s: Session, force = false): Promise<void> {
-    if (!active(s) || !s.client || !s.keys) return
+  async function restore(s: Session, force = false, captured?: Captured): Promise<void> {
+    const current = () => active(s) && (!disposed || !!captured)
+    if (!current() || !s.client || !s.keys) return
     refreshDirty()
     if (!s.client.providers.size) { update('noProvider'); reconnect(s); return }
     update('restoring')
     const head = await s.client.getHead(s.keys.slot)
-    if (!active(s)) return
+    if (!current()) return
     let snapshot: S | undefined
     // A stored watermark may come from an earlier version of this adapter.
     if (head && (head.seq > state.lastSeq || force || !s.initialized &&
       (o.isWriter || head.seq === state.lastSeq && head.schema !== adapter.schema))) {
       const latest = await s.client.fetchLatestWithKeys(s.keys)
-      if (!active(s)) return
+      if (!current()) return
       if (!latest) throw new Error('Vault head disappeared during restore')
       const { schema } = latest.head
       const legacy = schema !== adapter.schema
       if (legacy && !adapter.legacySchemas?.includes(schema)) throw new Error('Unsupported vault schema')
       const remote = adapter.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(latest.plaintext)), schema)
       const hash = await headHash(latest.head)
-      if (!active(s)) return
-      let applied = false
-      for (let attempt = 0; attempt < 4; attempt++) {
-        refreshDirty()
-        const generation = revision, edits = stamp(), local = await adapter.snapshot()
-        if (!active(s)) return
+      if (!current()) return
+      let dirty = false
+      if (captured) {
+        // Merge a remote conflict without reading or applying to the detached store.
+        const local = await captured.snapshot
+        if (!current()) return
         snapshot = adapter.merge(local, remote)
-        refreshDirty()
-        if (generation !== revision || edits.version !== (state.editVersion ?? 0) || edits.token !== state.editToken) continue
-        await apply(s, snapshot)
-        applied = true; break
+        captured.snapshot = Promise.resolve(snapshot)
+      } else {
+        let applied = false
+        for (let attempt = 0; attempt < 4; attempt++) {
+          refreshDirty()
+          const generation = revision, edits = stamp(), local = await adapter.snapshot()
+          if (!current()) return
+          snapshot = adapter.merge(local, remote)
+          refreshDirty()
+          if (generation !== revision || edits.version !== (state.editVersion ?? 0) || edits.token !== state.editToken) continue
+          await apply(s, snapshot)
+          applied = true; break
+        }
+        if (!applied) { markDirty(); throw new Error('Local edits changed during restore; retrying later') }
+        if (!current()) return
+        const after = await adapter.snapshot()
+        if (!current()) return
+        dirty = legacy || stableStringify(after) !== stableStringify(snapshot) || stableStringify(after) !== stableStringify(remote)
+        snapshot = after
       }
-      if (!applied) { markDirty(); throw new Error('Local edits changed during restore; retrying later') }
-      if (!active(s)) return
-      const after = await adapter.snapshot()
-      if (!active(s)) return
       // Reuse the writer's part inventory once its checkpoint has been merged.
       const shared = adapter.parts && sharedState()
       if (shared?.lastHash === hash && state.lastHash !== hash) {
         state.parts = shared.parts; state.pendingDeletes = shared.pendingDeletes
         state.partsObservedSeq = shared.partsObservedSeq; state.omitted = shared.omitted
       }
-      state.lastSeq = latest.head.seq; state.lastHash = hash; state.restoredAt = now()
+      state.lastSeq = latest.head.seq; state.lastHash = hash
+      if (!captured) state.restoredAt = now()
       if (adapter.parts) observePartReferences(partContext(s), remote, latest.head)
       s.collect = () => gc(s, remote, latest.head)
-      if (legacy || stableStringify(after) !== stableStringify(snapshot) || stableStringify(after) !== stableStringify(remote)) markDirty()
-      snapshot = after
+      if (dirty) markDirty()
       persist(); update('restored')
     } else {
-      if (!head) { state.lastSeq = 0; state.lastHash = null; markDirty() }
+      if (!head) { state.lastSeq = 0; state.lastHash = null; if (!captured) markDirty() }
       update('upToDate')
     }
+    if (!current()) return
     s.initialized = true
-    if (adapter.parts) {
+    if (adapter.parts && !captured) {
       snapshot ??= await adapter.snapshot()
-      if (!active(s)) return
+      if (!current()) return
       const ctx = partContext(s)
+      const parts = ctx.adapter
+      ctx.adapter = { list: value => parts.list(value), read: id => parts.read(id), has: id => parts.has(id),
+        write: (id, bytes) => mutate(s, () => parts.write(id, bytes)), maxBytes: parts.maxBytes }
       pendingParts = listedParts(adapter.parts, snapshot).length; emit()
       const remaining = await fetchParts(ctx, snapshot)
-      if (active(s)) { pendingParts = remaining; emit() }
+      if (current()) { pendingParts = remaining; emit() }
     }
-    if (active(s)) { persist(); if (state.dirty && !s.saving) schedule(s) }
+    if (current()) { persist(); if (state.dirty && !s.saving) schedule(s) }
   }
   function gc(s: Session, snapshot: S, head: EscrowHead) {
     s.collect = () => gc(s, snapshot, head)
-    if (disposed || !adapter.parts || s.gc || !active(s) || !canWrite(s)) return
-    s.gc = collectParts(partContext(s), snapshot, head).catch(() => {}).finally(() => { s.gc = undefined })
+    if (disposed || !adapter.parts || s.gc || !active(s)) return
+    const locks = globalThis.navigator?.locks
+    if (locks && o.isWriter) {
+      if (queues.has(o.lockName)) { if (canWrite(s)) s.collectOnIdle = true; return }
+      if (!o.isWriter()) return
+    } else if (!canWrite(s)) return
+    const collect = async () => {
+      if (!locks || !o.isWriter) { await collectParts(partContext(s), snapshot, head); return }
+      let yielded = false, running: Promise<void> | undefined
+      let release!: () => void
+      const yieldSignal = new Promise<void>(resolve => { release = () => { yielded = true; resolve() } })
+      const done = locks.request(o.lockName, { ifAvailable: true }, async lock => {
+        if (!lock || yielded || disposed || !active(s) || !o.isWriter!()) return
+        s.writer = true
+        const ctx = partContext(s)
+        try {
+          running = collectParts({ ...ctx, canCollect: () => !yielded && !disposed && ctx.canCollect!() }, snapshot, head)
+          await Promise.race([running, yieldSignal])
+        } finally { s.writer = false }
+      })
+      const lease = { yield: release, done }
+      gcLocks.set(o.lockName, lease); s.yieldGc = release
+      try { await done } finally {
+        if (gcLocks.get(o.lockName) === lease) gcLocks.delete(o.lockName)
+        s.yieldGc = undefined
+      }
+      await running
+    }
+    s.gc = collect().catch(() => {}).finally(() => { s.gc = undefined })
   }
-  async function save(s: Session): Promise<void> {
+  async function save(s: Session, captured?: Captured): Promise<void> {
+    const current = () => active(s) && (!disposed || !!captured)
     clearWrites(s)
     refreshDirty()
-    if (!active(s) || !canWrite(s) || !s.client || !s.keys) return
-    if (!s.initialized) await restore(s)
-    if (!active(s) || !s.initialized || !canWrite(s)) return
+    if (!current() || !canWrite(s) || !s.client || !s.keys) return
+    if (!s.initialized) await restore(s, false, captured)
+    if (!current() || !s.initialized || !canWrite(s)) return
     if (!s.client.providers.size) { update('noProvider'); reconnect(s); return }
     clearWrites(s)
     s.saving = true
@@ -249,33 +316,34 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     try {
     if (!state.dirty) {
       if (adapter.parts) {
-        const snapshot = await adapter.snapshot()
-        if (active(s)) await uploadParts(partContext(s), snapshot)
+        const snapshot = await (captured ? captured.snapshot : adapter.snapshot())
+        if (current()) await uploadParts(partContext(s), snapshot)
       }
       return
     }
-    for (let attempt = 0; attempt < 3 && active(s); attempt++) {
+    for (let attempt = 0; attempt < 3 && current(); attempt++) {
       update('saving')
+      if (!current()) return
       refreshDirty()
-      const atRevision = revision, edits = stamp(), snapshot = await adapter.snapshot()
-      if (!active(s)) return
+      const atRevision = revision, edits = captured?.edits ?? stamp(), snapshot = await (captured ? captured.snapshot : adapter.snapshot())
+      if (!current()) return
       if (adapter.parts) {
         pendingParts = listedParts(adapter.parts, snapshot).length; emit()
         try { await uploadParts(partContext(s), snapshot) } finally { if (active(s)) { pendingParts = 0; emit() } }
       }
-      if (!active(s)) return
+      if (!current()) return
       if (!canWrite(s)) { update(previousStatus); return }
       const bytes = utf8(stableStringify(snapshot))
       const result = await s.client.saveWithKeys(s.keys, bytes, { schema: adapter.schema, parent: state.lastHash, seq: state.lastSeq + 1 })
-      if (!active(s)) return
+      if (!current()) return
       if (result.type === 'ack') {
         if (adapter.parts) observePartReferences(partContext(s), snapshot, result.head)
         // A delayed deletion may land while the main PUT is in flight.
         // The pre-PUT upload already advanced any generation being collected.
         if (adapter.parts) await uploadParts({ ...partContext(s), collecting: undefined }, snapshot)
-        if (!active(s)) return
-        const after = await adapter.snapshot()
-        if (!active(s)) return
+        if (!current()) return
+        const after = captured ? snapshot : await adapter.snapshot()
+        if (!current()) return
         refreshDirty()
         state.lastSeq = result.seq; state.lastHash = result.hash; state.savedAt = now()
         state.dirty = revision !== atRevision || edits.version !== (state.editVersion ?? 0) || edits.token !== state.editToken ||
@@ -286,7 +354,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       }
       if (result.type === 'error') throw new EscrowRequestError(result.code, result.code + ': ' + result.message)
       if (attempt === 2) throw new Error('Vault conflict retry limit reached')
-      await restore(s, true)
+      await restore(s, true, captured)
     }
     } catch (e) {
       if (!(e instanceof EscrowRequestError && e.code === 'not_writer')) throw e
@@ -318,7 +386,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     stop(); autoRoom = ''
     if (closed || settings.mode === 'off' || !state.enabled || !settings.code) { update('off'); return }
     const s: Session = { code: settings.code, initialized: false, applying: false, writer: false,
-      saving: false, collecting: new Set(), reconnectDelay: 5000, lockAbort: new AbortController() }
+      saving: false, collecting: new Set(), mutations: new Set(), reconnectDelay: 5000, lockAbort: new AbortController() }
     session = s; update('searching')
     void enqueue(s, async () => {
       const [keys, room] = await Promise.all([deriveEscrowKeys(o.app, s.code), deriveAutoRoom(o.autoRoomApp, s.code)])
@@ -416,6 +484,9 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
         if (!configReady) return
         refreshDirty()
         if (!state.dirty || !o.isWriter?.()) return
+        const edits = stamp(), snapshot = Promise.resolve(adapter.snapshot())
+        void snapshot.catch(() => {})
+        const captured = { snapshot, edits }
         const s = session
         if (s) { clearWrites(s); clearTimeout(s.retry); clearTimeout(s.reconnect); clearInterval(s.poll) }
         let timer: Timer
@@ -424,7 +495,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
           const current = session
           if (current) return enqueue(current, async () => {
             refreshDirty()
-            if (state.dirty) await save(current)
+            if (state.dirty) await save(current, captured)
           })
         })
         try { await Promise.race([deadline, finalSave]) } finally { clearTimeout(timer!) }
