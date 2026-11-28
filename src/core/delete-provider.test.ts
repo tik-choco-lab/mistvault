@@ -5,7 +5,7 @@ import { deriveEscrowKeys, fromBase64url } from './crypto.js'
 import { encodeEscrowMessage, parseEscrowMessage, type EscrowMessage } from './protocol.js'
 import { vector } from './vectors.fixture.js'
 
-async function providerModel() {
+async function providerModel(canPut?: () => boolean) {
   const keys = await deriveEscrowKeys(vector.input.app, vector.input.roomId)
   const { sig: _sig, ...unsigned } = vector.head_signed
   const current = await signHead({ ...unsigned, cid: 'bafyreifrf6h4mdpcb26qnfe5rnbmf77yugounz4ul4dfpkctbxc5q7t5uy' }, keys)
@@ -61,7 +61,7 @@ async function providerModel() {
       }
     },
   }
-  const client = new EscrowClient(transport, 'escrow', { putTimeoutMs: 100 })
+  const client = new EscrowClient(transport, 'escrow', { putTimeoutMs: 100, canPut })
   await client.join()
   return { client, current, stored, sent, emit, peer, losePutAck, throwAfterPut, loseDeleteAck, deleteRequests, holdDeletes: () => { respondToDelete = false }, resumeDeletes: () => { respondToDelete = true } }
 }
@@ -100,6 +100,23 @@ it('broadcasts deletion of an unknown head to every known delete-capable provide
     expect(await client.deleteSlot(vector.input.app, vector.input.roomId, current)).toEqual({ type: 'deleted' })
     expect(sent.filter(s => s.type === 'escrow_delete').map(s => s.to).sort()).toEqual(['a-small', 'b-large', 'c-absent'])
     expect(stored.get('b-large')).toBeNull()
+  } finally { client.dispose() }
+})
+
+it('checks writer eligibility again when redispatching a pending DELETE', async () => {
+  let writer = true
+  const { client, current, sent, stored, emit, peer, holdDeletes } = await providerModel(() => writer)
+  try {
+    expect(await client.put(current)).toMatchObject({ type: 'ack' })
+    holdDeletes()
+    const deletion = client.deleteSlot(vector.input.app, vector.input.roomId, current)
+    await vi.waitFor(() => expect(sent.filter(m => m.type === 'escrow_delete')).toHaveLength(1), { interval: 1 })
+    peer('b-large', false)
+    writer = false
+    emit('b-large', { v: 1, type: 'escrow_provider', version: 1, maxBlob: 1024, features: ['delete'] })
+    expect(await deletion).toMatchObject({ type: 'error', code: 'not_writer' })
+    expect(sent.filter(m => m.type === 'escrow_delete')).toHaveLength(1)
+    expect(stored.get('b-large')).toEqual(current)
   } finally { client.dispose() }
 })
 

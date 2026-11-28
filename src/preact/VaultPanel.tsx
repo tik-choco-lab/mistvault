@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { VaultController } from '../controller.js'
-import type { VaultMode } from '../settings.js'
-import { validVaultRoom } from '../settings.js'
+import { RoomControls } from './RoomControls.js'
 import { consumeVaultLink, parseVaultCode, vaultLink } from '../code.js'
 import { vaultMessage } from '../i18n.js'
 import type { VaultMessages } from '../i18n.js'
@@ -11,16 +10,17 @@ export interface VaultPanelProps {
   controller: VaultController
   locale?: string
   appName?: string
+  extraRooms?: string[]
   /** A device-link code consumed by the application before the panel was mounted. */
   pendingCode?: string | null
   /** Called after a supplied pending code is imported or dismissed. Clear pendingCode in the caller. */
   onPendingHandled?: (result: 'imported' | 'cancelled') => void
 }
 
-export function VaultPanel({ controller, locale, appName, pendingCode, onPendingHandled }: VaultPanelProps) {
+export function VaultPanel({ controller, locale, appName, pendingCode, onPendingHandled, extraRooms }: VaultPanelProps) {
   const view = useVault(controller)
   const t = (key: keyof VaultMessages, values?: Record<string, string | number>) => vaultMessage(locale, key, values)
-  const [mode, setMode] = useState(view.mode), [room, setRoom] = useState(view.room)
+  const additional = [...new Set(extraRooms)].filter(room => room && room !== view.room)
   const [visible, setVisible] = useState(false), [input, setInput] = useState('')
   const [importing, setImporting] = useState(false), [inputError, setInputError] = useState('')
   const [propPending, setPropPending] = useState<string | null>(pendingCode || null)
@@ -40,7 +40,7 @@ export function VaultPanel({ controller, locale, appName, pendingCode, onPending
     if (pending !== null) confirmRef.current?.focus()
   }, [pending])
   useLayoutEffect(() => { if (importing) importRef.current?.focus() }, [importing])
-  useLayoutEffect(() => { setMode(view.mode); setRoom(view.room); setVisible(false) }, [view.mode, view.room, controller])
+  useLayoutEffect(() => { setVisible(false) }, [view.mode, view.room, controller])
   useLayoutEffect(() => { setImporting(false); setInput(''); setInputError(''); setNotice('') }, [view.mode, controller])
   useEffect(() => { const timer = setInterval(() => setTime(Date.now()), 60000); return () => clearInterval(timer) }, [])
 
@@ -138,14 +138,14 @@ export function VaultPanel({ controller, locale, appName, pendingCode, onPending
         </div>
       </details>
       <details class="mv-disclosure"><summary>{t('advanced')}</summary><div class="mv-disclosure-body">
-        <label>{t('mode')}<select value={mode} onChange={e => setMode(e.currentTarget.value as VaultMode)}>
-          <option value="auto">{t('auto')}</option><option value="custom">{t('custom')}</option><option value="off">{t('off')}</option></select></label>
-        {mode === 'custom' && <label>{t('room')}<input value={room} maxLength={96}
-          aria-invalid={!validVaultRoom(room)} onInput={e => setRoom(e.currentTarget.value)} /></label>}
-        <button type="button" disabled={mode === 'custom' && !validVaultRoom(room)} onClick={() => { if (!controller.configure(mode, room)) setNotice(t('invalid')) }}>{t('apply')}</button>
+        <RoomControls locale={locale} mode={view.mode} room={view.room} controller={controller}
+          onInvalid={() => setNotice(t('invalid'))} />
       </div></details>
       {view.hasParts && <p class="mv-parts mv-muted">{t('parts', view.parts)}</p>}
     </>}
+    {additional.length > 0 && <div class="mv-stack"><h3>{t('extraRooms')}</h3>
+      <ul>{additional.map(room => <li key={room}>{room}</li>)}</ul>
+      <button type="button" onClick={() => { void copy(additional.join('\n')) }}>{t('copyAll')}</button></div>}
     {notice && <p class="mv-notice" role="status">{notice}</p>}
   </section>
 }

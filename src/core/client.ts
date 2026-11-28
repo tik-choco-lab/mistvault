@@ -15,7 +15,7 @@ export interface EscrowTransport {
   storageAdd(name: string, bytes: Uint8Array): Promise<string>
   storageGet(cid: string): Promise<Uint8Array>
 }
-export type ClientErrorCode = EscrowErrorCode | 'timeout' | 'closed' | 'transport'
+export type ClientErrorCode = EscrowErrorCode | 'timeout' | 'closed' | 'transport' | 'not_writer'
 export class EscrowRequestError extends Error {
   readonly code: ClientErrorCode
   constructor(code: ClientErrorCode, message: string) { super(message); this.name = 'EscrowRequestError'; this.code = code }
@@ -30,6 +30,8 @@ export type DeleteResult =
   | { type: 'error'; code: ClientErrorCode; message: string; head?: EscrowHead }
   | { type: 'unsupported'; message: string }
 export interface EscrowClientOptions {
+  /** Writer eligibility for blob uploads and every PUT or DELETE dispatch, including retries. */
+  canPut?(): boolean
   maxBlob?: number
   maxPlaintext?: number
   getTimeoutMs?: number
@@ -73,7 +75,8 @@ export class EscrowClient {
   constructor(transport: EscrowTransport, room: string, options: EscrowClientOptions = {}) {
     if (!/^[A-Za-z0-9_./:-]{1,96}$/.test(room)) throw new Error('Invalid escrow room')
     this.transport = transport; this.room = room
-    this.options = { maxBlob: DEFAULT_MAX_BLOB, maxPlaintext: DEFAULT_MAX_PLAINTEXT, getTimeoutMs: 4000, putTimeoutMs: 45000, ...options }
+    this.options = { maxBlob: DEFAULT_MAX_BLOB, maxPlaintext: DEFAULT_MAX_PLAINTEXT, getTimeoutMs: 4000, putTimeoutMs: 45000,
+      ...options, canPut: options.canPut ?? (() => true) }
     if (!safeInt(this.options.maxBlob, 28) || !safeInt(this.options.maxPlaintext, 0)) throw new Error('Invalid escrow limits')
     this.timeout(this.options.getTimeoutMs); this.timeout(this.options.putTimeoutMs)
   }
@@ -321,6 +324,7 @@ export class EscrowClient {
       const fields = { seq: options.seq, parent: options.parent, schema: options.schema, comp, size: blob.byteLength, sha256: await wait(sha256(blob)) }
       await wait(buildHead(keys, { ...fields, cid: 'pending' }, this.options))
       await wait(this.join())
+      if (!this.options.canPut()) return { type: 'error', code: 'not_writer', message: 'Writer election changed' }
       const cid = await wait(this.transport.storageAdd('tc-escrow.bin', blob))
       const head = await wait(buildHead(keys, { ...fields, cid }, this.options))
       return await wait(this.put(head, Math.max(1, end - Date.now()), abort.signal))
@@ -373,6 +377,10 @@ export class EscrowClient {
     }
     if (request.message.type === 'escrow_delete' && !target[1].features?.includes('delete')) {
       request.finish({ type: 'unsupported', message: 'Provider does not support slot deletion' })
+      return
+    }
+    if (request.message.type !== 'escrow_get' && !this.options.canPut()) {
+      request.finish(null, new EscrowRequestError('not_writer', 'Writer election changed'))
       return
     }
     if (request.message.type === 'escrow_put') {

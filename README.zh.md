@@ -23,6 +23,8 @@ const vault = createVault({
 
 为 `adapter` 设置稳定的 `app` 标识和带版本的 `schema`，并实现 `snapshot`、`parse`、`merge`、`apply`、`subscribe`。`parse` 必须验证远程 JSON，无效时抛出异常。`merge` 必须具有确定性和幂等性，保留双方较新的记录与删除标记；时间相同时也应使用固定的决胜规则。删除标记应保留足够长的离线同步时间，例如 90 天。`apply` 保存合并结果并刷新界面，仅抑制调用同步触发的通知，异步应用期间的编辑仍记为待保存。逐条写入前，应比较当前版本与快照捕获的版本，跳过已变化的记录；比较和写入须在同一同步代码段或 IndexedDB readwrite 事务内完成，并保留本地删除标记。控制器也会在应用前检测编辑并重新合并，完成后再次检查本地状态。
 
+使用保管库代码连接的保管库和按项目划分的保管库都支持恢复当前 `adapter.schema` 以及可选的 `adapter.legacySchemas` 所列的旧版。`parse(value, schema)` 的第二个参数是检查点的模式版本，适配器可据此验证数据并转换为当前格式。其他版本会在解析前被拒绝。恢复旧版检查点后会安排一次保存，每次保存都使用当前模式版本。
+
 快照仅包含应用数据。不要包含 API 密钥、服务设置、令牌、身份私钥、保管库代码或可重新生成的缓存。
 
 `createNode` 每次调用应从应用现有的共享节点作用域返回一个新句柄。传输层为每个房间创建一个句柄，以 `leaveRoom(room)` 释放。不带房间参数的事件归属该句柄的房间，明确标记为其他房间的事件会被忽略。节点按需初始化。传入现有的 `storageAdd` 和 `storageGet` 函数即可。可靠传输编号为 `0`，控制消息最大 16 KiB，加入房间前的队列最多 64 条。默认事件编号为 `raw: 0`、`peerConnected: 2`、`peerDisconnected: 3`，可通过 `events` 调整。使用相同 `storageGet` 函数的句柄会共享同一 CID 的并发下载。
@@ -69,6 +71,39 @@ mistl escrow rooms add <room>
 未启用时不创建节点。启动后最多等待提供者 20 秒，超时后继续监听。首次成功尝试恢复前不会上传。变更后静默 8 秒保存，连续变更最多延迟 60 秒。页面隐藏或离开时尽力刷新。冲突会触发获取、合并和重试，最多尝试 3 次；错误显示在状态中，并在 60 秒后、下一次变更或手动操作时重试。
 
 可用时通过 `navigator.locks` 为每个应用保留一个写入标签页。其他标签页收到本地保存通知后恢复，并在可见时每 60 秒检查远程头。锁交接后也先恢复再写入。不支持锁时通过协议的比较交换和合并处理并发。浏览器关闭可能中断刷新，因此应用仍需自行持久化本地数据。localStorage 不可用或已满时，当前控制器仍保留内存设置，但无法跨刷新保留或跨标签页共享。
+
+## 按项目划分的保管库
+
+每个文件夹或账本都可以有独立的保管库。为每个项目生成至少 128 位的随机房间 ID。参与者使用该 ID 加入应用的实时房间，并派生主数据和附件的密钥。持有 ID 的人可以读写该项目的保管库。在 mistl 托管设置中注册面板显示的另一个房间。
+
+```ts
+import { createScopeVaultManager, defaultScopeConfig } from '@tik-choco/mistvault'
+
+const manager = createScopeVaultManager<FolderState>({ app: 'notes', nodeId, transportFor, storage })
+manager.sync(folders.map(folder => ({
+  roomId: folder.roomId,
+  adapter: folder.adapter,
+  isWriter: () => [nodeId, ...livePeerIds(folder.roomId)].sort()[0] === nodeId,
+  defaultConfig: () => defaultScopeConfig(storage),
+})))
+
+const vault = manager.get(roomId)!
+const unsubscribe = vault.onConfig(cfg => broadcast('vault-cfg', cfg))
+```
+
+项目增删后，将当前所有项目传给 `manager.sync`。使用同一本地存储时，请复用各项目的适配器实例。管理器为每个实际使用的 mistl 房间共享一个连接，最后一个项目离开时释放连接。`manager.get(roomId)` 返回对应的保管库，`manager.rooms()` 列出所有正在使用的房间，`manager.subscribe(cb)` 通知项目和房间变化。解除订阅时调用返回的函数，关闭应用时调用 `manager.dispose()`。
+
+单个项目可使用 `createScopeVault({ app, roomId, adapter, transport, nodeId, isWriter?, defaultConfig?, storage?, now?, partGcGraceMs? })`。`transport` 可传实例或工厂。主数据使用 `deriveEscrowKeys(app, roomId)`，附件使用 `derivePartKeys(app, roomId, part)`。本地存储键和浏览器锁名称使用应用标识与房间 ID 的哈希。
+
+通过 `configure(mode, room?)` 显式选用当前默认配置或更改模式、房间后，版本号会递增。保存目标变更时会重置序列、哈希和附件清单。通过 `onConfig(cb)` 广播显式设置或已采纳的共享配置。新成员加入时，仅当 `getView().config` 的 `by` 非空时才发送该配置。个人房间推导期间和完成后，本地默认配置的 `by` 均为空。收到配置后调用 `receiveConfig(cfg, from)`，采纳时返回 `true`。采纳首份共享配置后，版本号较大者优先，同版本时按作者节点 ID 的字典顺序取较大者。`getView()` 和 `subscribe(cb)` 可读取或订阅配置、状态、房间、时间、附件统计以及 `providerSeen`。
+
+自动模式使用 `deriveAutoRoom(app, roomId)`，自定义模式使用指定房间，关闭模式停用网络。默认的异步函数 `defaultScopeConfig(storage?)` 在个人保管库启用时返回其 mistl 房间对应的自定义配置，停用时返回自动配置。可通过 `defaultConfig` 提供返回配置或 Promise 的函数。已有的本地配置和共享配置优先。生成邀请链接时，`scopeInviteParam(cfg)` 在自动模式下返回 `'auto'`（参与者的默认值可能不同，因此始终显式写出），关闭时返回 `'off'`，自定义模式下返回 `c:<房间名>`（用于区分名为 `auto` 或 `off` 的房间；也接受不带前缀的房间名）。`parseScopeInviteParam(value)` 返回相应配置，参数缺失或无效时返回 `null`。
+
+首次恢复后才开始上传。在自定义模式下，或该项目曾发现提供者时，启动时最多等待 20 秒。首次使用自动模式会在后台继续发现提供者。适配器的变更通知或 `changed()` 会安排保存，静默 8 秒后写入，连续编辑最多延迟 60 秒。`isWriter()` 为假时保留待保存的编辑，取得写入资格后再保存。省略时允许当前节点写入。`saveNow()` 立即保存待处理编辑，`restoreNow()` 恢复并合并数据，`dispose()` 立即返回。关闭或移除项目时，有待保存编辑的写入节点会在后台尝试最后一次保存，完成后或满 10 秒时释放连接。
+
+在本地创建或迁移项目时，先注册 `onConfig`，再调用 `await vault.materializeDefault()`。该方法等待本地默认配置就绪，将其保存并广播为显式配置，成功时返回 `true`。如果已有显式配置或已采纳共享配置，或者保管库已经释放，则返回 `false`。停止共享并更换房间 ID 时，用 `configure` 继承原项目的模式及自定义房间。通过邀请或房间 ID 加入时，采纳创建者的配置或使用邀请中的 `mistl` 设置。
+
+使用 `@tik-choco/mistvault/preact` 的 `<ScopeVaultPanel vault={vault} />` 显示项目设置、状态以及房间复制、保存和恢复操作。为个人 `VaultPanel` 传入 `extraRooms={manager.rooms()}`，即可列出并一键复制其他房间。两个面板共用样式表，均支持 `locale`。
 
 ## 附件
 

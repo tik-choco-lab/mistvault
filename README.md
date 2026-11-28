@@ -51,6 +51,8 @@ export function connectVault(
 
 Implement `snapshot`, `parse`, `apply`, and `subscribe` against your application's stores. Use a stable `app` ID and a versioned `schema`. `parse` must validate untrusted remote JSON and throw on invalid input. `merge` must be deterministic, idempotent and preserve newer records from both sides, including deletion tombstones. `apply` persists the merged result and refreshes the application. Only notifications emitted synchronously by the call to `apply` are suppressed; edits during an asynchronous apply remain dirty. Before writing each record, `apply` must compare its current revision with the revision captured by `snapshot` and skip records that changed. Keep the check and write in one synchronous block or one IndexedDB readwrite transaction, and preserve local tombstones. The controller retries a merge if edits arrive before apply and checks the resulting snapshot afterwards. Keep tombstones long enough to cover offline devices; 90 days is a useful starting point.
 
+Both code-based and scoped vaults accept the current `adapter.schema` and any versions listed in the optional `adapter.legacySchemas`. The vault passes the checkpoint's schema to `parse(value, schema)` so the adapter can validate each supported version and convert it to its current state format. Other schemas are rejected before parsing. Restoring a legacy checkpoint schedules a save, and every save writes the current schema.
+
 Only include application data. Exclude API keys, service settings, access tokens, identity private keys, the vault code, and disposable caches. Arrays that represent sets should have a stable order to avoid unnecessary saves.
 
 Pass a `createNode` factory that returns a fresh handle from your application's existing shared node scope on each call. The transport creates one handle per joined room, initializes it lazily, uses reliable delivery `0`, and releases it with `leaveRoom(room)`. Events without a room argument belong to that handle's room; explicitly tagged events from other rooms are ignored. Sharing the underlying scope with other network features is supported. `joinRoomAsync` is preferred when present; otherwise `joinRoom` is awaited. The default event numbers are raw `0`, connected `2`, disconnected `3`; override `events` for other bindings. The transport bounds control messages at 16 KiB and its pre-join queue at 64, and shares concurrent downloads for the same CID when handles use the same `storageGet` function.
@@ -110,6 +112,46 @@ Where available, `navigator.locks` elects one writer per application. Followers 
 
 Storage reads and writes tolerate unavailable or full localStorage. In that case the running controller retains its settings in memory, but cannot share or retain them across reloads.
 
+## Per-scope vaults
+
+A folder, ledger, or other shared item can have its own vault. Generate a random room ID with at least 128 bits of entropy for each item. Participants use that ID to join the application's realtime room and derive the item's main and attachment keys. Anyone who knows it can read and write the item's vault. Register the separate mistl room shown by the panel with the escrow provider.
+
+```ts
+import { createScopeVaultManager, defaultScopeConfig } from '@tik-choco/mistvault'
+
+const manager = createScopeVaultManager<FolderState>({ app: 'notes', nodeId, transportFor, storage })
+manager.sync(folders.map(folder => ({
+  roomId: folder.roomId,
+  adapter: folder.adapter,
+  isWriter: () => [nodeId, ...livePeerIds(folder.roomId)].sort()[0] === nodeId,
+  defaultConfig: () => defaultScopeConfig(storage),
+})))
+
+const vault = manager.get(roomId)!
+const unsubscribe = vault.onConfig(cfg => broadcast('vault-cfg', cfg))
+```
+
+Pass the complete current scope list to `sync` after items change. Keep each item's adapter instance stable while it uses the same local store. The manager keeps one joined transport per effective mistl room and releases it after the last scope leaves. `manager.subscribe(cb)` reports scope and room changes. `manager.rooms()` returns the distinct active room names. Call `unsubscribe()` when detaching the realtime handler and `manager.dispose()` when closing the application.
+
+For one item, call `createScopeVault({ app, roomId, adapter, transport, nodeId, isWriter?, defaultConfig?, storage?, now?, partGcGraceMs? })`. The transport can be an instance or a factory. The scope uses `deriveEscrowKeys(app, roomId)` and `derivePartKeys(app, roomId, part)`. Its local metadata and browser lock names use a hash of the app and room ID.
+
+| Scope vault API | Behavior |
+| --- | --- |
+| `configure(mode, room?)` | Make a local default explicit or change the mode or room. Each accepted configuration advances the revision. A destination change resets its sequence, hashes and part inventory. Returns whether the change was accepted. |
+| `materializeDefault()` | Wait for the local default to resolve, then persist and broadcast it as an explicit config. Resolves to `true` when it authors the config, or `false` if an explicit or adopted config already exists or the vault is disposed. |
+| `getView()`, `subscribe(cb)` | Read or observe status, effective room, timestamps, parts, `providerSeen` and the current `config`. |
+| `onConfig(cb)`, `receiveConfig(cfg, from)` | Broadcast explicit and adopted configurations over the realtime room. On peer hello, send `getView().config` only if `config.by` is nonempty. Local defaults have an empty author, including while the personal room resolves. `receiveConfig` accepts authored configurations by revision, then by author, and returns true on adoption. |
+| `changed()`, `saveNow()`, `restoreNow()` | Signal an edit, flush pending edits, or restore and merge. Adapter change notifications also schedule saves. |
+| `dispose()` | Detach immediately. On disposal or removal, an elected writer with pending edits attempts a final save in the background. The scope releases its lease when the attempt finishes or after 10 seconds. |
+
+Automatic mode uses `deriveAutoRoom(app, roomId)`. Custom mode selects a provider room shared by any number of scopes. Off disables networking. `defaultScopeConfig(storage?)` resolves to a custom setting using the active personal vault's provider room, or to automatic when the personal vault is inactive. A scope uses this helper by default. A supplied `defaultConfig` may return a setting or a promise. Stored and shared configuration take precedence. For invite links, `scopeInviteParam(cfg)` returns `'auto'` for automatic (always explicit, because a joiner's own default may differ), `'off'` for off, or `c:<room>` for custom (the prefix keeps rooms named `auto` or `off` unambiguous; a bare room is still accepted). `parseScopeInviteParam(value)` returns the corresponding setting or `null` for an absent or invalid parameter.
+
+The first restore precedes uploads. Startup waits up to 20 seconds for a provider in custom mode or after this scope has seen a provider. A new automatic scope keeps listening and retries discovery in the background. Saves use the same 8-second debounce and 60-second maximum delay as personal vaults. The controller checks `isWriter()` before writing. Followers retain pending edits for a later writer. Omitting `isWriter` allows this node to write.
+
+Call `await vault.materializeDefault()` after registering `onConfig` when creating a scope locally or migrating an existing item. When rotating the room ID to stop sharing, use `configure` to carry over the old scope's effective mode and custom room. When joining via an invite or room ID, adopt the creator's config or use the invite's `mistl` setting.
+
+Render `<ScopeVaultPanel vault={vault} />` from `@tik-choco/mistvault/preact` for an item's room settings, status, copy, save and restore controls. Pass `extraRooms={manager.rooms()}` to the personal `VaultPanel` to list and copy the additional rooms. Both panels accept `locale` and use the same stylesheet.
+
 ## Attachments
 
 Add `adapter.parts` with `list(state)`, `read(id)`, `has(id)`, `write(id, bytes)` and optional `maxBytes`. IDs must match `[A-Za-z0-9_.:-]{1,128}`; content-addressed IDs such as `f:` plus a SHA-256 hex digest are recommended. Report the actual uncompressed size in `list`.
@@ -131,7 +173,7 @@ The root entry exports the controller, adapter, settings, code, transport and at
 - Attachments: `PART_ID_RE`, `PART_SCHEMA`, `DEFAULT_MAX_PART_BYTES`, `DEFAULT_PART_GC_GRACE_MS`, `observePartReferences`, `listedParts`, `mapParts`, `uploadParts`, `fetchParts`, `collectParts`.
 - Localization: `messages`, `en`, `ja`, `zhCN`, `zhTW`, `resolveLocale`, `vaultMessage`.
 
-Associated TypeScript types include `VaultOptions`, `VaultAdapter`, `VaultController`, `VaultView`, `VaultParts`, `PartContext`, `VaultMode`, `VaultSettings`, `VaultAppState`, `PartState`, `MistNodeLike`, `MistVaultTransportOptions`, `VaultLocale`, `VaultMessages`, `EscrowKeys`, `UnsignedHead`, `EscrowHead`, `HeadValidation`, `DeleteFields`, `SignedDelete`, `EscrowTransport`, `Unsubscribe`, `ClientErrorCode`, `PutResult`, `DeleteResult`, `EscrowClientOptions`, `CheckpointOptions`, `ProtocolLimits`, and all `EscrowMessage` variants. The Preact entry exports `VaultPanel`, `VaultPanelProps`, and `useVault`.
+Associated TypeScript types include `VaultOptions`, `VaultAdapter`, `VaultController`, `VaultView`, `VaultParts`, `PartContext`, `VaultMode`, `VaultSettings`, `VaultAppState`, `PartState`, `MistNodeLike`, `MistVaultTransportOptions`, `VaultLocale`, `VaultMessages`, `EscrowKeys`, `UnsignedHead`, `EscrowHead`, `HeadValidation`, `DeleteFields`, `SignedDelete`, `EscrowTransport`, `Unsubscribe`, `ClientErrorCode`, `PutResult`, `DeleteResult`, `EscrowClientOptions`, `CheckpointOptions`, `ProtocolLimits`, and all `EscrowMessage` variants. Scoped vault types include `ScopeConfig`, `ScopeVaultOptions`, `ScopeVaultView`, `ScopeVault`, `ManagedScope`, `ScopeVaultManagerOptions`, and `ScopeVaultManager`. The Preact entry exports `VaultPanel`, `ScopeVaultPanel`, their prop types, and `useVault`.
 
 `EscrowClient.join(true)` reacquires membership when no providers remain; ordinary `join()` keeps its existing behavior. `onProvider` also signals departures, so listeners should read `providers` to determine availability. Deletion returns the existing `error` result with code `transport` when evicted provenance prevents confirming every copy was removed. The wire protocol is unchanged. Optional app metadata fields `scope`, `editVersion`, `editToken`, `pendingDeletes`, `partsObservedSeq`, `PartState.headHash`, and `PartState.unreferencedSince` are managed by the controller and remain compatible with older stored state.
 

@@ -1,5 +1,6 @@
 export const en = {
   title: 'Distributed vault',
+  scopeRoomHint: 'Add this room to mistl (Storage → Escrow).', extraRooms: 'Additional mistl rooms', copyAll: 'Copy all rooms', invalidRoom: 'Invalid mistl room.',
   explanation: 'Your data is encrypted in this browser and stored on your mistl node. mistl cannot read it. Keep your vault code secret: anyone with it can read and write your vault.',
   master: 'Enable personal vault', app: 'Back up {app} data', appFallback: 'this app',
   turnOn: 'Turn on the distributed vault', useCode: 'Use a code from another device',
@@ -21,6 +22,7 @@ export const en = {
 export type VaultMessages = Record<keyof typeof en, string>
 export const ja: VaultMessages = {
   title: '分散保管庫',
+  scopeRoomHint: 'このルームを mistl の「ストレージ → エスクロー」に追加してください。', extraRooms: '追加の mistl ルーム', copyAll: 'すべてのルームをコピー', invalidRoom: 'mistl ルームが無効です。',
   explanation: 'データはこのブラウザーで暗号化され、あなたの mistl ノードに保存されます。mistl は内容を読めません。保管庫コードを知る人は読み書きできるため、秘密にしてください。',
   master: '個人保管庫を有効にする', app: '{app} のデータをバックアップ', appFallback: 'このアプリ',
   turnOn: '分散保管庫を有効にする', useCode: '別の端末のコードを使う',
@@ -41,6 +43,7 @@ export const ja: VaultMessages = {
 }
 export const zhCN: VaultMessages = {
   title: '分布式保管库',
+  scopeRoomHint: '请将此房间添加到 mistl 的“存储 → 托管”中。', extraRooms: '其他 mistl 房间', copyAll: '复制所有房间', invalidRoom: 'mistl 房间无效。',
   explanation: '数据在此浏览器中加密，并存储在您的 mistl 节点上。mistl 无法读取内容。持有保管库代码的人可以读写数据，请妥善保密。',
   master: '启用个人保管库', app: '备份{app}的数据', appFallback: '此应用',
   turnOn: '启用分布式保管库', useCode: '使用其他设备的代码',
@@ -61,6 +64,7 @@ export const zhCN: VaultMessages = {
 }
 export const zhTW: VaultMessages = {
   title: '分散式保管庫',
+  scopeRoomHint: '請將此房間新增至 mistl 的「儲存空間 → 託管」。', extraRooms: '其他 mistl 房間', copyAll: '複製所有房間', invalidRoom: 'mistl 房間無效。',
   explanation: '資料在此瀏覽器中加密，並儲存在您的 mistl 節點上。mistl 無法讀取內容。持有保管庫代碼的人可以讀寫資料，請妥善保密。',
   master: '啟用個人保管庫', app: '備份{app}的資料', appFallback: '此應用程式',
   turnOn: '啟用分散式保管庫', useCode: '使用其他裝置的代碼',

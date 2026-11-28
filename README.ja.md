@@ -23,6 +23,8 @@ const vault = createVault({
 
 `adapter` には固定の `app` ID、バージョン付き `schema` と、アプリのストアを操作する `snapshot`、`parse`、`merge`、`apply`、`subscribe` を実装します。`parse` はリモート JSON を検証し、不正なら例外を投げます。`merge` は両側の新しいレコードと削除情報を保持する、決定的で冪等な関数にしてください。同一更新時刻の衝突にも一定の規則を使います。削除情報はオフライン端末が戻れる期間、例えば 90 日間保持します。`apply` は結果を保存して画面を更新します。呼び出しが同期的に発生させた通知だけを抑制し、非同期処理中の編集は未保存として保持します。各レコードの書き込み直前にスナップショット時のリビジョンと比較し、変化したレコードはスキップしてください。比較と書き込みは同一の同期処理または IndexedDB の readwrite トランザクションで行い、ローカルの削除情報を保持します。コントローラーも適用前の編集を検知してマージを再試行し、適用後の状態を確認します。
 
+コードで接続する保管庫と項目別の保管庫はどちらも、現在の `adapter.schema` と、任意の `adapter.legacySchemas` に列挙されたバージョンを復元できます。`parse(value, schema)` の第 2 引数にはチェックポイントのスキーマが渡されるので、バージョンごとに検証し、現在のデータ形式に変換できます。未対応のスキーマはパース前に拒否します。旧バージョンを復元すると保存が予約され、保存には常に現在のスキーマを使います。
+
 API キー、サービス設定、トークン、ID の秘密鍵、保管庫コード、再生成可能なキャッシュはスナップショットに含めないでください。
 
 `createNode` は呼び出しごとに、アプリの既存の共有ノードスコープから新しい専用ハンドルを返す関数です。トランスポートはルームごとに一つのハンドルを作成し、`leaveRoom(room)` で解放します。ルーム引数のないイベントはそのハンドルのルームに属し、他ルームが明示されたイベントは無視します。ノードは有効化後に初めて作成されます。`storageAdd` / `storageGet` に既存のストレージ関数を渡します。送信は信頼性付き配信 `0`、制御メッセージは最大 16 KiB、参加前キューは最大 64 件です。既定のイベント番号は `raw: 0`、`peerConnected: 2`、`peerDisconnected: 3` で、`events` で変更できます。同じ `storageGet` 関数を使うハンドル間では CID ごとの同時取得を共有します。
@@ -69,6 +71,39 @@ mistl escrow rooms add <room>
 無効時はノードを作成しません。起動時は最大 20 秒プロバイダーを探し、見つからなくても待ち受けを続けます。最初の復元試行が成功するまでは保存しません。変更から 8 秒間静かになるか、最初の変更から最大 60 秒で保存します。画面が非表示になると可能な範囲で保存します。競合時は取得・マージして最大 3 回保存を試し、失敗は状態に表示して 60 秒後や次の変更で再試行します。
 
 `navigator.locks` があればアプリごとに一つのタブが書き込みます。他のタブは保存通知と、表示中の 60 秒間隔の確認で復元します。ロックの引き継ぎ時も先に復元します。ロック非対応環境ではプロトコルの比較交換とマージで競合を処理します。終了時の保存は完了を保証できないため、アプリ自体のローカル永続化は必要です。localStorage が使用できなくても実行中の設定は保持しますが、再起動後の保持やタブ間共有はできません。
+
+## スコープ別の保管庫
+
+フォルダーや帳簿ごとに保管庫を作成できます。項目ごとに 128 ビット以上のランダムなルーム ID を生成してください。参加者はこの ID でリアルタイムルームに参加し、本体と添付ファイルの鍵を派生します。ID を知る人はその項目の保管庫を読み書きできます。mistl のエスクローには、パネルに表示される別のルームを登録します。
+
+```ts
+import { createScopeVaultManager, defaultScopeConfig } from '@tik-choco/mistvault'
+
+const manager = createScopeVaultManager<FolderState>({ app: 'notes', nodeId, transportFor, storage })
+manager.sync(folders.map(folder => ({
+  roomId: folder.roomId,
+  adapter: folder.adapter,
+  isWriter: () => [nodeId, ...livePeerIds(folder.roomId)].sort()[0] === nodeId,
+  defaultConfig: () => defaultScopeConfig(storage),
+})))
+
+const vault = manager.get(roomId)!
+const unsubscribe = vault.onConfig(cfg => broadcast('vault-cfg', cfg))
+```
+
+項目の追加・削除時は最新の全スコープを `manager.sync` に渡します。同じローカルストアを使う間は同じアダプターを渡してください。マネージャーは実際の mistl ルームにつき一つの通信接続を共有し、最後のスコープが離れると解放します。`manager.get(roomId)` で保管庫を取得し、`manager.rooms()` で有効なルーム名の一覧を取得します。`manager.subscribe(cb)` は項目やルームの変更を通知します。購読を終えるときは返された解除関数を、アプリ終了時は `manager.dispose()` を呼びます。
+
+単独の項目には `createScopeVault({ app, roomId, adapter, transport, nodeId, isWriter?, defaultConfig?, storage?, now?, partGcGraceMs? })` を使います。`transport` はインスタンスまたはファクトリーです。本体は `deriveEscrowKeys(app, roomId)`、添付は `derivePartKeys(app, roomId, part)` を使い、ローカルの保存キーとブラウザーのロック名にはハッシュを使います。
+
+`configure(mode, room?)` で現在の既定値を明示的に選ぶか、モードやルームを変更すると、リビジョンが進みます。保存先が変わるとシーケンス、ハッシュ、添付情報をリセットします。`onConfig(cb)` で明示的に指定した設定と採用した共有設定を配信します。参加時は `getView().config` の `by` が空でない場合にだけ送信します。個人ルームの導出中も完了後も、ローカルの既定値の `by` は空です。受信した設定を `receiveConfig(cfg, from)` に渡すと、採用時に `true` を返します。最初の共有設定を採用した後はリビジョンが大きい方、同値なら作成者のノード ID が辞書順で後の方を優先します。`getView()` と `subscribe(cb)` で設定、ルーム、状態、時刻、添付件数、`providerSeen` を取得できます。
+
+自動モードは `deriveAutoRoom(app, roomId)`、カスタムモードは指定されたルームを使用し、無効時は通信を停止します。既定の `defaultScopeConfig(storage?)` は、個人保管庫が有効ならその mistl ルームを使うカスタム設定、無効なら自動設定を返す非同期関数です。`defaultConfig` には設定または Promise を返す関数を指定できます。保存済みの設定と共有設定が優先されます。招待用の `scopeInviteParam(cfg)` は自動なら `'auto'`（参加者側の既定値が異なり得るため常に明示）、無効なら `'off'`、カスタムなら `c:<ルーム名>` を返します（`auto`・`off` という名前のルームと区別するため。接頭辞なしのルーム名も受け付けます）。`parseScopeInviteParam(value)` は対応する設定を返し、未指定または不正な値は `null` になります。
+
+初回の復元後に保存を開始します。カスタムモード、またはプロバイダーを検出したことがあるスコープでは、起動時に最大 20 秒間待ちます。初回の自動モードではバックグラウンドで探索を続けます。アダプターからの変更通知または `changed()` で保存を予約し、8 秒間の無操作または最大 60 秒で保存します。`isWriter()` が偽の間は未保存の編集を保持し、書き込み可能になった後に保存します。省略時は書き込み可能です。`saveNow()` は即時保存、`restoreNow()` は復元とマージ、`dispose()` は即座に戻ります。スコープの終了・削除時に未保存の編集があれば、書き込み担当がバックグラウンドで最後の保存を試み、完了時または 10 秒後に接続を解放します。
+
+項目をローカルで新規作成または移行したときは、`onConfig` を登録してから `await vault.materializeDefault()` を呼びます。ローカルの既定値の解決を待ち、明示的な設定として保存・配信できた場合は `true` を返します。明示または採用済みの設定がある場合や、保管庫が破棄されている場合は `false` を返します。共有停止でルーム ID を変更する場合は、変更前の項目のモードとカスタムルームを `configure` で引き継ぎます。招待やルーム ID から参加する場合は、作成者の設定を採用するか、招待の `mistl` 設定を使います。
+
+項目別の設定・状態・ルームのコピー・保存・復元には `@tik-choco/mistvault/preact` の `<ScopeVaultPanel vault={vault} />` を使います。個人用の `VaultPanel` に `extraRooms={manager.rooms()}` を渡すと、追加のルームを一覧表示し、一括コピーできます。両パネルは同じスタイルシートと `locale` を使います。
 
 ## 添付ファイル
 

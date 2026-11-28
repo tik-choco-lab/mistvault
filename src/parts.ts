@@ -2,6 +2,7 @@ import { derivePartKeys, PART_ID_RE, sha256 } from './core/crypto.js'
 import { DEFAULT_MAX_BLOB, headHash, verifyHead } from './core/head.js'
 import type { EscrowHead } from './core/head.js'
 import type { EscrowClient } from './core/client.js'
+import { EscrowRequestError } from './core/client.js'
 import type { VaultAppState } from './settings.js'
 
 export interface VaultParts<S> {
@@ -34,6 +35,7 @@ export interface PartContext<S> {
   adapter: VaultParts<S>; app: string; code: string; client: EscrowClient; state: VaultAppState
   active(): boolean; persist(): void
   collecting?: Set<string>
+  canUpload?(): boolean
   canCollect?(): boolean
   now?(): number
   partGcGraceMs?: number
@@ -69,7 +71,7 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
   const { adapter, client, app, code, state } = ctx
   const omitted = new Set<string>()
   await mapParts(parts, async ({ id, size }) => {
-    if (!ctx.active()) return
+    if (!ctx.active() || ctx.canUpload?.() === false) return
     const max = adapter.maxBytes ?? DEFAULT_MAX_PART_BYTES
     if (size > max) { omitted.add(id); return }
     const bytes = await adapter.read(id)
@@ -95,8 +97,10 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
           }
         }
       }
+      const parent = head ? await headHash(head) : null
+      if (!ctx.active() || ctx.canUpload?.() === false) return
       const result = await client.saveWithKeys(keys, bytes, { schema: PART_SCHEMA, comp: 'none',
-        seq: (head?.seq ?? 0) + 1, parent: head ? await headHash(head) : null })
+        seq: (head?.seq ?? 0) + 1, parent })
       if (!ctx.active()) return
       if (result.type === 'ack') {
         state.parts = { ...state.parts, [id]: { seq: result.seq, hash, headHash: result.hash } }
@@ -107,19 +111,22 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
         if (result.code === 'quota' || result.code === 'too_large') { omitted.add(id); return }
         // Deleted slots retain their sequence and parent on supporting providers.
         if (result.code === 'deleted' && result.head) {
-          const retry = await client.saveWithKeys(keys, bytes, { schema: PART_SCHEMA, comp: 'none', seq: result.head.seq + 1, parent: await headHash(result.head) })
+          const deletedParent = await headHash(result.head)
+          if (!ctx.active() || ctx.canUpload?.() === false) return
+          const retry = await client.saveWithKeys(keys, bytes, { schema: PART_SCHEMA, comp: 'none', seq: result.head.seq + 1, parent: deletedParent })
           if (!ctx.active()) return
+          if (retry.type === 'error' && retry.code === 'not_writer') throw new EscrowRequestError(retry.code, retry.message)
           if (retry.type === 'ack') {
             state.parts = { ...state.parts, [id]: { seq: retry.seq, hash, headHash: retry.hash } }
             delete state.pendingDeletes?.[id]; ctx.persist(); return
           }
         }
-        throw new Error(result.code + ': ' + result.message)
+        throw new EscrowRequestError(result.code, result.code + ': ' + result.message)
       }
     }
     if (ctx.active()) throw new Error('Part conflict retry limit reached')
   })
-  if (ctx.active() && recordOmissions) { state.omitted = [...omitted].sort(); ctx.persist() }
+  if (ctx.active() && ctx.canUpload?.() !== false && recordOmissions) { state.omitted = [...omitted].sort(); ctx.persist() }
 }
 export async function fetchParts<S>(ctx: PartContext<S>, snapshot: S): Promise<number> {
   let pending = 0
