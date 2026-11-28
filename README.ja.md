@@ -12,6 +12,8 @@ npm install @tik-choco/mistvault
 
 `dist/` は Git 管理対象外です。開発時は `npm install`、`npm run build`、`npm test` を実行してください。
 
+アプリのテストでは `import { MemoryProvider, memoryStorage } from '@tik-choco/mistvault/testing'` でインメモリーの通信とストレージを利用できます。Vitest が必要です。
+
 ```ts
 import { createVault, createMistVaultTransport } from '@tik-choco/mistvault'
 

@@ -12,6 +12,8 @@ npm install @tik-choco/mistvault
 
 `dist/` 不纳入版本控制。开发时运行 `npm install`、`npm run build` 和 `npm test`。
 
+应用测试可通过 `import { MemoryProvider, memoryStorage } from '@tik-choco/mistvault/testing'` 使用内存传输和存储。需要 Vitest。
+
 ```ts
 import { createVault, createMistVaultTransport } from '@tik-choco/mistvault'
 

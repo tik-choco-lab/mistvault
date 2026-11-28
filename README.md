@@ -12,6 +12,10 @@ npm install @tik-choco/mistvault
 
 Generated `dist/` files are excluded from Git. For development, run `npm install`, `npm run build`, and `npm test`.
 
+## Testing helpers
+
+For application tests, use `import { MemoryProvider, memoryStorage } from '@tik-choco/mistvault/testing'` for in-memory transport and storage. Vitest is required.
+
 ## Connect an application
 
 ```ts

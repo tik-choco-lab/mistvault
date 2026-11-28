@@ -1,6 +1,6 @@
 {
   "name": "@tik-choco/mistvault",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Browser-encrypted distributed vaults with portable transport and optional framework-independent Web Components UI.",
   "type": "module",
   "license": "MPL-2.0",
@@ -22,6 +22,10 @@
     "./elements": {
       "types": "./dist/elements/index.d.ts",
       "default": "./dist/elements/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     },
     "./elements.css": "./dist/preact/ui.css",
     "./ui.css": "./dist/preact/ui.css"
@@ -46,10 +50,14 @@
     "vitest": "^4.0.0"
   },
   "peerDependencies": {
-    "preact": "^10.0.0"
+    "preact": "^10.0.0",
+    "vitest": ">=1"
   },
   "peerDependenciesMeta": {
     "preact": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },
