@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { defineMistvaultElements, ScopeVaultPanelElement, VaultPanelElement } from './index.js'
 import type { VaultController, VaultView } from '../controller.js'
+import type { VaultPanelController } from '../remote.js'
 import type { ScopeVault, ScopeVaultView } from '../scopeVault.js'
 import { messages } from '../i18n.js'
 
@@ -30,7 +31,129 @@ function button(root: ParentNode, label: string) {
   if (!found) throw new Error('Missing button ' + label)
   return found
 }
-afterEach(() => { document.body.replaceChildren(); history.replaceState(null, '', '/'); vi.restoreAllMocks() })
+afterEach(() => { document.body.replaceChildren(); history.replaceState(null, '', '/'); vi.useRealTimers(); vi.restoreAllMocks() })
+
+function deferred<T>() {
+  let resolve!: (value: T) => void, reject!: (error: unknown) => void
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  return { promise, resolve, reject }
+}
+function asyncController(overrides: Partial<VaultView> = {}) {
+  const sync = controller(overrides)
+  const { getView: _, ...rest } = sync
+  return { ...rest, enable: vi.fn(async () => {}), disable: vi.fn(async () => {}), setAppEnabled: vi.fn(async (_: boolean) => {}),
+    configure: vi.fn(async () => true), importCode: vi.fn(async () => true),
+    revealCode: vi.fn(async (): Promise<string | null> => code) } satisfies VaultPanelController
+}
+async function flush() { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+it('loads a bridged controller, reveals only on demand, and hides the code after 30 seconds', async () => {
+  vi.useFakeTimers()
+  const panel = document.createElement('mistvault-panel'), vault = asyncController()
+  panel.controller = vault; panel.locale = 'en'; document.body.append(panel)
+  expect(panel.textContent).toBe(messages.en.loading)
+  expect(panel.querySelector('button')).toBeNull()
+  vault.update({})
+  const details = panel.querySelector('details')!
+  details.open = true
+  const field = details.querySelector<HTMLInputElement>('.mv-code')!
+  const pending = deferred<string | null>()
+  vault.revealCode.mockReturnValueOnce(pending.promise)
+  expect(vault.revealCode).not.toHaveBeenCalled()
+  button(details, 'Reveal').click()
+  expect(button(details, 'Reveal').disabled).toBe(true)
+  expect(field.type).toBe('password'); expect(field.value).not.toBe(code)
+  pending.resolve(code); await flush()
+  expect(field.type).toBe('text'); expect(field.value).toBe(code)
+  vault.update({ savedAt: 2 })
+  expect(vault.revealCode).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(29999)
+  expect(field.value).toBe(code)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(field.type).toBe('password'); expect(field.value).not.toBe(code)
+  const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  button(details, 'Copy').click(); await flush()
+  expect(clipboard).toHaveBeenLastCalledWith(code)
+  button(details, 'Copy link for another device').click(); await flush()
+  expect(clipboard).toHaveBeenLastCalledWith(expect.stringContaining('#tc-vault=' + code))
+  expect(vault.revealCode).toHaveBeenCalledTimes(3)
+})
+
+it('does not retain delayed reveals after a disclosure closes, a room changes, or a binding ends', async () => {
+  const panel = document.createElement('mistvault-panel'), vault = asyncController()
+  panel.controller = vault; panel.locale = 'en'; document.body.append(panel); vault.update({})
+  const details = panel.querySelector('details')!, field = details.querySelector<HTMLInputElement>('.mv-code')!
+  const start = () => {
+    details.open = true
+    const pending = deferred<string | null>(); vault.revealCode.mockReturnValueOnce(pending.promise)
+    button(details, 'Reveal').click()
+    return pending
+  }
+  const closing = start(); details.open = false; details.dispatchEvent(new Event('toggle'))
+  closing.resolve(code); await flush(); expect(field.value).not.toBe(code)
+  const changing = start(); vault.update({ room: 'room-b' }); changing.resolve(code)
+  await flush(); expect(field.value).not.toBe(code)
+  const replaced = start()
+  const other = asyncController(); panel.controller = other
+  replaced.resolve(code); await flush()
+  expect(field.value).not.toBe(code); expect(panel.textContent).toBe(messages.en.loading)
+  other.update({})
+  const next = panel.querySelector('details')!, nextField = next.querySelector<HTMLInputElement>('.mv-code')!
+  next.open = true; button(next, 'Reveal').click(); await flush()
+  expect(nextField.value).toBe(code)
+  panel.remove(); expect(nextField.value).not.toBe(code); expect(nextField.type).toBe('password')
+})
+
+it('waits for async import and configuration, reports false or rejection, and ignores stale results', async () => {
+  const panel = document.createElement('mistvault-panel'), vault = asyncController({ mode: 'off', status: 'off' })
+  panel.controller = vault; panel.locale = 'en'; document.body.append(panel); vault.update({})
+  panel.pendingCode = code
+  const imported = deferred<boolean>(); vault.importCode.mockReturnValueOnce(imported.promise)
+  button(panel, 'Confirm import').click()
+  expect(button(panel, 'Confirm import').disabled).toBe(true)
+  expect(button(panel, 'Cancel').disabled).toBe(true)
+  imported.resolve(false); await flush()
+  expect(panel.querySelector('[role=alert]')?.textContent).toBe(messages.en.importError)
+  expect(button(panel, 'Confirm import').disabled).toBe(false)
+  expect(vault.enable).not.toHaveBeenCalled()
+  const delayed = deferred<boolean>(); vault.importCode.mockReturnValueOnce(delayed.promise)
+  button(panel, 'Confirm import').click()
+  const replacement = asyncController()
+  panel.controller = replacement; replacement.update({})
+  delayed.resolve(true); await flush()
+  expect(vault.enable).not.toHaveBeenCalled()
+  expect(panel.querySelector('.mv-confirm')).not.toBeNull()
+  button(panel, 'Cancel').click()
+  const configure = deferred<boolean>(); replacement.configure.mockReturnValueOnce(configure.promise)
+  button(panel, 'Apply').click(); expect(button(panel, 'Apply').disabled).toBe(true)
+  configure.reject(new Error('transport failed')); await flush()
+  expect(panel.textContent).toContain(messages.en.invalid)
+  expect(button(panel, 'Apply').disabled).toBe(false)
+})
+
+it('waits for enable after a successful import and for app and backup actions', async () => {
+  const panel = document.createElement('mistvault-panel'), vault = asyncController({ mode: 'off', status: 'off' })
+  panel.controller = vault; panel.locale = 'en'; document.body.append(panel); vault.update({})
+  panel.pendingCode = code
+  const handled = vi.fn(); panel.addEventListener('mistvault-pending-handled', handled)
+  const enable = deferred<void>(); vault.enable.mockReturnValueOnce(enable.promise)
+  button(panel, 'Confirm import').click(); await flush()
+  expect(vault.enable).toHaveBeenCalledOnce(); expect(handled).not.toHaveBeenCalled()
+  expect(button(panel, 'Confirm import').disabled).toBe(true)
+  vault.update({ mode: 'auto', status: 'saved' })
+  enable.resolve(); await flush()
+  expect(handled).toHaveBeenCalledWith(expect.objectContaining({ detail: 'imported' }))
+  const app = deferred<void>(); vault.setAppEnabled.mockReturnValueOnce(app.promise)
+  const toggle = panel.querySelector<HTMLInputElement>('input[role=switch]')!
+  toggle.checked = false; toggle.dispatchEvent(new Event('change'))
+  expect(vault.setAppEnabled).toHaveBeenCalledWith(false); expect(toggle.disabled).toBe(true)
+  app.resolve(); await flush(); expect(toggle.disabled).toBe(false)
+  const save = deferred<void>(); vault.saveNow.mockReturnValueOnce(save.promise)
+  button(panel, 'Save now').click(); expect(button(panel, 'Save now').disabled).toBe(true)
+  save.reject(new Error('save failed')); await flush()
+  expect(button(panel, 'Save now').disabled).toBe(false)
+  expect(panel.textContent).toContain(messages.en.invalid)
+})
 
 it('registers both element classes automatically and safely defines them again', () => {
   defineMistvaultElements(); defineMistvaultElements()

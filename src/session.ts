@@ -6,7 +6,7 @@ import { headHash, stableStringify } from './core/head.js'
 import type { EscrowHead } from './core/head.js'
 import { defaultAppState } from './settings.js'
 import type { VaultSettings, VaultAppState } from './settings.js'
-import type { VaultAdapter, VaultView } from './controller.js'
+import type { VaultAdapter, VaultOptions, VaultView } from './controller.js'
 import { collectParts, fetchParts, listedParts, observePartReferences, uploadParts } from './parts.js'
 import type { PartContext } from './parts.js'
 
@@ -45,9 +45,12 @@ interface SessionOptions<S> {
   waitForProvider?(): boolean
   providerFound?(): void
   now?: () => number; partGcGraceMs?: number
+  poll?: VaultOptions<S>['poll']
 }
 export function createVaultSession<S>(o: SessionOptions<S>) {
   const { adapter } = o, now = o.now ?? Date.now
+  const intervalMs = o.poll?.intervalMs
+  const pollInterval = intervalMs !== undefined && Number.isFinite(intervalMs) && intervalMs > 0 ? Math.max(1000, intervalMs) : 60000
   if (!adapter.app || !adapter.schema) throw new Error('Vault app and schema are required')
   if (o.partGcGraceMs !== undefined && (!Number.isFinite(o.partGcGraceMs) || o.partGcGraceMs < 0)) throw new Error('Invalid part GC grace')
   let settings: Destination = { mode: 'off', room: '', code: '' }, state = o.loadState()
@@ -367,7 +370,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     s.reconnect = setTimeout(() => {
       s.reconnect = undefined
       if (!active(s)) return
-      if (globalThis.document?.visibilityState === 'hidden') { reconnect(s); return }
+      if (!o.poll?.whenHidden && globalThis.document?.visibilityState === 'hidden') { reconnect(s); return }
       void enqueue(s, async () => {
         try {
           await s.client!.join(true)
@@ -432,14 +435,14 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       emit()
       if (!active(s)) return
       s.poll = setInterval(() => {
-        if (globalThis.document?.visibilityState === 'hidden') return
+        if (!o.poll?.whenHidden && globalThis.document?.visibilityState === 'hidden') return
         void enqueue(s, async () => {
           refreshDirty()
           await restore(s)
           if (state.dirty && !s.retry) await save(s)
           if (active(s)) s.collect?.()
         })
-      }, 60000)
+      }, pollInterval)
       let found: boolean
       if (o.waitForProvider && !o.waitForProvider()) {
         await s.client.join()

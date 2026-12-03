@@ -4,7 +4,7 @@ import type { ScopeVault, ScopeVaultOptions } from './scopeVault.js'
 import type { AcquireTransport } from './session.js'
 
 export type ManagedScope<S> = Pick<ScopeVaultOptions<S>, 'roomId' | 'adapter' | 'isWriter' | 'defaultConfig'>
-export interface ScopeVaultManagerOptions extends Pick<ScopeVaultOptions<unknown>, 'app' | 'nodeId' | 'storage' | 'now' | 'partGcGraceMs'> {
+export interface ScopeVaultManagerOptions extends Pick<ScopeVaultOptions<unknown>, 'app' | 'nodeId' | 'storage' | 'now' | 'partGcGraceMs' | 'poll'> {
   transportFor(room: string): EscrowTransport
 }
 export interface ScopeVaultManager<S = unknown> {

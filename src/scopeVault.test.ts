@@ -22,6 +22,20 @@ async function putRemote(provider: MemoryProvider, roomId: string, data: Data) {
   expect(result.type).toBe('ack')
 }
 
+it.each([false, true])('honors hidden polling for a scope vault (managed: %s)', async managed => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' })); vi.useFakeTimers()
+  const h = harness(), roomId = 'hidden-poll', poll = { intervalMs: 2500, whenHidden: true }
+  const manager = managed ? createScopeVaultManager<Data>({ app, nodeId: 'node-a', storage: h.storage,
+    transportFor: () => h.provider, poll }) : undefined
+  if (manager) { resources.push(manager); manager.sync([{ roomId, adapter: h.adapter, defaultConfig: custom }]) }
+  const v = manager ? manager.get(roomId)! : scope(roomId, h, { poll })
+  await v.saveNow(); h.provider.requests.length = 0
+  await vi.advanceTimersByTimeAsync(2499)
+  expect(h.provider.requests).toHaveLength(0)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(h.provider.requests.map(m => m.type)).toEqual(['escrow_get'])
+})
+
 it('isolates both checkpoints and identically named parts in a shared provider room', async () => {
   const provider = new MemoryProvider(), storage = memoryStorage()
   const reader = client(provider, custom().room)

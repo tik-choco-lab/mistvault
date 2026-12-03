@@ -39,6 +39,13 @@ export interface VaultOptions<S> {
   storage?: Storage; now?: () => number
   /** Minimum observed time without main references before collecting a part. Defaults to 24 hours. */
   partGcGraceMs?: number
+  /** Periodic remote check. Defaults to every 60s, only while the page is visible. */
+  poll?: {
+    /** Positive finite interval in milliseconds, clamped to at least 1000; invalid values default to 60000. */
+    intervalMs?: number
+    /** Also poll and reconnect while the page is hidden. */
+    whenHidden?: boolean
+  }
 }
 
 export function createVault<S>(o: VaultOptions<S>): VaultController {

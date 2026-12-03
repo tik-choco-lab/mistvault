@@ -84,6 +84,38 @@ function Settings({ vault }) {
 
 可使用共享主题变量 `--mist-fg`、`--mist-bg`、`--mist-muted`、`--mist-border`、`--mist-accent` 和 `--mist-error`；对应的 `--mv-*` 覆盖值优先。
 
+### 跨上下文设置面板
+
+面板也可以管理运行在其他上下文中的保管库，例如 Chrome MV3 的离屏文档。`<mistvault-panel>` 与 Preact 的 `VaultPanel` 均接受 `VaultPanelController`，包括本地 `VaultController` 和异步代理。`VaultChannel` 仅用于应用内可信且有权管理保管库的上下文之间。
+
+以下示例使用扩展内部已建立连接的 `chrome.runtime.Port`，两端各有一个 port；假设离屏文档中的 `vault` 和设置页面上的 `<mistvault-panel>` 元素 `panel` 已创建。
+
+```ts
+import { exposeVaultController, connectVaultController } from '@tik-choco/mistvault'
+import type { VaultChannel } from '@tik-choco/mistvault'
+
+function portChannel(port: chrome.runtime.Port): VaultChannel {
+  return {
+    send: message => port.postMessage(message),
+    onMessage(cb) {
+      port.onMessage.addListener(cb)
+      return () => port.onMessage.removeListener(cb)
+    },
+  }
+}
+
+// 离屏文档端
+const stop = exposeVaultController(vault, portChannel(port))
+port.onDisconnect.addListener(stop)
+
+// 设置页面端
+const controller = connectVaultController(portChannel(port))
+panel.controller = controller
+port.onDisconnect.addListener(() => controller.dispose())
+```
+
+Preact 中改用 `<VaultPanel controller={controller} />` 即可。`connectVaultController(channel, { timeoutMs })` 的 RPC 超时默认为 10 秒。`exposeVaultController` 返回的清理函数移除监听，但不关闭本地保管库；不再使用代理时调用 `dispose()`。面板收到首个状态前显示加载中。状态不包含保管库代码，只有显示、复制或创建设备链接时才通过 `revealCode()` 获取。显示的代码默认在 30 秒后自动隐藏，可通过 `revealTimeoutMs` 属性或 Preact prop，或 `reveal-timeout-ms` HTML 属性设置时长（毫秒）。
+
 ## 个人代码与房间
 
 默认关闭。启用时生成随机的 128 位保管库代码并切换到自动模式。同一来源的应用共享 `tc-vault:settings-v1`，通过存储事件跟随其他标签页的修改。每个应用的元数据保存在 `tc-vault:app:<app>:v1`。导入其他代码会重置所有已存应用的序列、哈希和附件记录，但保留本地应用数据及各应用开关。
@@ -98,7 +130,7 @@ mistl escrow rooms add <room>
 
 ## 控制器
 
-序列与附件缓存属于代码和实际房间的组合，任一变化都会重置。加入失败或提供者离开后，可见页面会从 5 秒开始重试加入，等待时间逐次翻倍，最多 60 秒；online 事件也触发重试。跟随标签页将编辑写入共享的待保存标志与编辑版本，写入标签页在保存前及轮询时读取，只有快照之后没有新编辑才清除标志。
+序列与附件缓存属于代码和实际房间的组合，任一变化都会重置。加入失败或提供者离开后，默认在页面可见时从 5 秒开始重试加入，等待时间逐次翻倍，最多 60 秒；online 事件也触发重试。跟随标签页将编辑写入共享的待保存标志与编辑版本，写入标签页在保存前及轮询时读取，只有快照之后没有新编辑才清除标志。
 
 - `getView()` / `subscribe(cb)`：读取或订阅模式、房间、状态、错误、时间、序列和附件统计。
 - `enable()` / `disable()`：将共享保管库设为自动模式或关闭。
@@ -110,7 +142,9 @@ mistl escrow rooms add <room>
 
 未启用时不创建节点。启动后最多等待提供者 20 秒，超时后继续监听。首次成功尝试恢复前不会上传。变更后静默 8 秒保存，连续变更最多延迟 60 秒。页面隐藏或离开时尽力刷新。冲突会触发获取、合并和重试，最多尝试 3 次；错误显示在状态中，并在 60 秒后、下一次变更或手动操作时重试。
 
-可用时通过 `navigator.locks` 为每个应用保留一个写入标签页。其他标签页收到本地保存通知后恢复，并在可见时每 60 秒检查远程头。锁交接后也先恢复再写入。不支持锁时通过协议的比较交换和合并处理并发。浏览器关闭可能中断刷新，因此应用仍需自行持久化本地数据。localStorage 不可用或已满时，当前控制器仍保留内存设置，但无法跨刷新保留或跨标签页共享。
+可用时通过 `navigator.locks` 为每个应用保留一个写入标签页。其他标签页收到本地保存通知后恢复，默认在可见时每 60 秒检查远程头。锁交接后也先恢复再写入。不支持锁时通过协议的比较交换和合并处理并发。浏览器关闭可能中断刷新，因此应用仍需自行持久化本地数据。localStorage 不可用或已满时，当前控制器仍保留内存设置，但无法跨刷新保留或跨标签页共享。
+
+`createVault`、`createScopeVault` 和 `createScopeVaultManager` 的选项（`VaultOptions`、`ScopeVaultOptions`、`ScopeVaultManagerOptions`）均可指定 `poll?: { intervalMs?: number; whenHidden?: boolean }`。默认仅在页面可见时每 60000 毫秒检查一次。小于 1000 的正有限值会调整为 1000，无效值使用 60000。对于 Chrome MV3 离屏文档等场景，设置 `poll: { whenHidden: true }` 可在页面隐藏时继续轮询和重连。
 
 ## 按项目划分的保管库
 

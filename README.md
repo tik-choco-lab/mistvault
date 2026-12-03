@@ -116,6 +116,38 @@ Set `controller`, `extraRooms` and `pendingCode` as JavaScript properties, not a
 
 Set shared theme variables `--mist-fg`, `--mist-bg`, `--mist-muted`, `--mist-border`, `--mist-accent` and `--mist-error`; corresponding `--mv-*` overrides take precedence.
 
+### Remote settings panels
+
+A panel can manage a vault running in another context, such as a Chrome MV3 offscreen document. Both `<mistvault-panel>` and Preact `VaultPanel` accept a `VaultPanelController` (including a local `VaultController` or an asynchronous proxy). Use `VaultChannel` only between trusted, authorized application contexts.
+
+With an already-established `chrome.runtime.Port` at each end (route the connection within your extension), an existing offscreen `vault`, and the options page's `<mistvault-panel>` element `panel`:
+
+```ts
+import { exposeVaultController, connectVaultController } from '@tik-choco/mistvault'
+import type { VaultChannel } from '@tik-choco/mistvault'
+
+function portChannel(port: chrome.runtime.Port): VaultChannel {
+  return {
+    send: message => port.postMessage(message),
+    onMessage(cb) {
+      port.onMessage.addListener(cb)
+      return () => port.onMessage.removeListener(cb)
+    },
+  }
+}
+
+// Offscreen document (local controller)
+const stop = exposeVaultController(vault, portChannel(port))
+port.onDisconnect.addListener(stop)
+
+// Options page (remote controller)
+const controller = connectVaultController(portChannel(port))
+panel.controller = controller
+port.onDisconnect.addListener(() => controller.dispose())
+```
+
+For Preact, pass `<VaultPanel controller={controller} />` instead. `connectVaultController(channel, { timeoutMs })` defaults to a 10-second RPC timeout. The cleanup returned by `exposeVaultController` removes listeners without disposing the local vault; dispose the proxy when finished. The panel shows a loading state until the first view arrives. Views never contain the vault code; the panel requests it via `revealCode()` only for reveal, copy or device-link actions. Revealed codes auto-hide after 30 seconds; customize this with the `revealTimeoutMs` property or Preact prop, or the `reveal-timeout-ms` attribute (milliseconds).
+
 ## Personal code and provider room
 
 The default is **off**. Enabling generates a random 128-bit code and selects automatic mode. All applications on one origin share `tc-vault:settings-v1`; storage events update other tabs. Each application has separate encryption and signing keys and its own `tc-vault:app:<app>:v1` metadata. Importing another code resets every stored application's sequence, hashes and part inventory while retaining local application data and app preferences.
@@ -134,7 +166,7 @@ Code helpers accept uppercase and grouped input, then return lowercase canonical
 
 ## Controller behavior
 
-`createVault({ adapter, transport, storage?, now?, partGcGraceMs? })` returns:
+`createVault({ adapter, transport, storage?, now?, partGcGraceMs?, poll? })` returns:
 
 | Method | Purpose |
 | --- | --- |
@@ -148,11 +180,13 @@ Code helpers accept uppercase and grouped input, then return lowercase canonical
 
 No node is created while inactive. Startup waits up to 20 seconds for a provider, then continues listening if none is available. Every session completes a restore attempt before uploading. Local changes persist a dirty flag and save after 8 seconds of quiet, with a 60-second maximum delay. Hidden-page and pagehide events attempt a flush. A save uses the preceding signed head's hash and next sequence; conflicts trigger restore, merge and retry, up to three attempts. Errors use a 60-second retry delay and may also be retried by another edit or manual action.
 
-Join failures and provider loss trigger rejoining while visible, starting after five seconds and doubling up to sixty seconds. Returning online or making the page visible also retries discovery.
+Join failures and provider loss trigger rejoining while visible by default, starting after five seconds and doubling up to sixty seconds. Returning online or making the page visible also retries discovery.
 
-Where available, `navigator.locks` elects one writer per application. Followers publish edits through shared dirty metadata; the writer reads it before saving and on each visible poll. An ACK clears dirty only if the shared edit version and token still match the saved snapshot. Followers restore when the writer publishes local metadata and also check the remote head every 60 seconds while visible. A new lock holder restores before writing. Without that API, compare-and-swap and merge handle concurrent writes. Browser shutdown can interrupt best-effort flushing; local application persistence remains the adapter's responsibility.
+Where available, `navigator.locks` elects one writer per application. Followers publish edits through shared dirty metadata; the writer reads it before saving and on each poll. An ACK clears dirty only if the shared edit version and token still match the saved snapshot. Followers restore when the writer publishes local metadata and also check the remote head every 60 seconds while visible by default. A new lock holder restores before writing. Without that API, compare-and-swap and merge handle concurrent writes. Browser shutdown can interrupt best-effort flushing; local application persistence remains the adapter's responsibility.
 
 Storage reads and writes tolerate unavailable or full localStorage. In that case the running controller retains its settings in memory, but cannot share or retain them across reloads.
+
+`poll?: { intervalMs?: number; whenHidden?: boolean }` configures periodic remote checks for `createVault`, `createScopeVault` and `createScopeVaultManager` (`VaultOptions`, `ScopeVaultOptions` and `ScopeVaultManagerOptions`). The default is every 60000 ms while visible. Positive finite intervals below 1000 ms are clamped to 1000 ms; invalid values fall back to 60000 ms. Set `poll: { whenHidden: true }` to keep polling and reconnecting while hidden, for example in a Chrome MV3 offscreen document.
 
 ## Per-scope vaults
 
@@ -175,7 +209,7 @@ const unsubscribe = vault.onConfig(cfg => broadcast('vault-cfg', cfg))
 
 Pass the complete current scope list to `sync` after items change. Keep each item's adapter instance stable while it uses the same local store. The manager keeps one joined transport per effective mistl room and releases it after the last scope leaves. `manager.subscribe(cb)` reports scope and room changes. `manager.rooms()` returns the distinct active room names. Call `unsubscribe()` when detaching the realtime handler and `manager.dispose()` when closing the application.
 
-For one item, call `createScopeVault({ app, roomId, adapter, transport, nodeId, isWriter?, defaultConfig?, storage?, now?, partGcGraceMs? })`. The transport can be an instance or a factory. The scope uses `deriveEscrowKeys(app, roomId)` and `derivePartKeys(app, roomId, part)`. Its local metadata and browser lock names use a hash of the app and room ID.
+For one item, call `createScopeVault({ app, roomId, adapter, transport, nodeId, isWriter?, defaultConfig?, storage?, now?, partGcGraceMs?, poll? })`. The transport can be an instance or a factory. The scope uses `deriveEscrowKeys(app, roomId)` and `derivePartKeys(app, roomId, part)`. Its local metadata and browser lock names use a hash of the app and room ID.
 
 | Scope vault API | Behavior |
 | --- | --- |
@@ -200,7 +234,7 @@ Add `adapter.parts` with `list(state)`, `read(id)`, `has(id)`, `write(id, bytes)
 
 Parts derive distinct slot, AES-GCM and Ed25519 keys from the application's cached PBKDF2 master, without extra PBKDF2 work. New or changed attachments upload before the main checkpoint. Missing attachments download after restore with concurrency limited to two. The default maximum is 32 MiB minus 64 KiB. Oversized, locally missing and provider-quota-limited attachments are listed as omitted; the main checkpoint still saves. Omission metadata is local to each app and device.
 
-Save and restore check provider heads even when bytes are available locally. A missing or deleted part invalidates its uploaded cache entry and is uploaded again from local bytes. Saves also recheck parts after the main ACK. If a restore cannot obtain bytes, the part stays pending and retries on later restores and visible polls; no placeholder bytes are written.
+Save and restore check provider heads even when bytes are available locally. A missing or deleted part invalidates its uploaded cache entry and is uploaded again from local bytes. Saves also recheck parts after the main ACK. If a restore cannot obtain bytes, the part stays pending and retries on later restores and polls; no placeholder bytes are written.
 
 A part becomes eligible for collection only after every acknowledged or observed current main state has left it unreferenced for at least 24 hours. The per-part `unreferencedSince` timestamp persists across reloads and resets whenever references return. Set `partGcGraceMs` to a nonnegative duration in milliseconds to configure this grace. Collection verifies the tracked part's exact generation and rechecks the current main head immediately before deletion. A changed main head defers collection. Grace and repair mitigate delayed deletion races; excluding them completely requires provider-side reference counting. The uploaded cache entry is removed before DELETE, and a separate pending deletion record supports retries even if the ACK is lost. Collection runs in the background and requires providers supporting the `delete` feature. Providers supporting `delete-continue` can recreate a deleted slot using its next sequence and deleted-head parent. Collection concerns this application's previously recorded part slots only.
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createVault } from './controller.js'
-import type { VaultAdapter, VaultController } from './controller.js'
+import type { VaultAdapter, VaultController, VaultOptions } from './controller.js'
 import { EscrowClient } from './core/client.js'
 import { deriveEscrowKeys, derivePartKeys, utf8 } from './core/crypto.js'
 import { headHash, stableStringify } from './core/head.js'
@@ -29,8 +29,8 @@ function make(provider = new MemoryProvider(), storage = memoryStorage(), initia
     subscribe: cb => { changes.add(cb); return () => { changes.delete(cb) } },
   }
   const transport = vi.fn(() => provider)
-  function start(partGcGraceMs?: number) {
-    const controller = createVault({ adapter, transport, storage, partGcGraceMs }); instances.push(controller); return controller
+  function start(partGcGraceMs?: number, poll?: VaultOptions<Data>['poll']) {
+    const controller = createVault({ adapter, transport, storage, partGcGraceMs, poll }); instances.push(controller); return controller
   }
   return { adapter, storage, files, provider, transport, start, get data() { return data }, changes,
     change(next: Data) { data = next; for (const cb of changes) cb() } }
@@ -129,6 +129,50 @@ describe('controller lifecycle and CAS', () => {
 })
 
 describe('controller scheduling', () => {
+  it.each([undefined, true])('polls a hidden document only when enabled (whenHidden: %s)', async whenHidden => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'hidden' })
+    vi.stubGlobal('document', doc); vi.useFakeTimers()
+    const h = make(); settings(h.storage)
+    const v = h.start(undefined, whenHidden ? { whenHidden } : undefined); await v.saveNow()
+    const head = h.provider.heads.get((await deriveEscrowKeys(app, code)).slot)!
+    const next = { ...empty(), items: { remote: { at: 1, value: 'updated' } } }
+    await seed(h.provider, next, { seq: 2, parent: await headHash(head) })
+    h.provider.requests.length = 0
+    await vi.advanceTimersByTimeAsync(59999)
+    expect(h.provider.requests).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(1)
+    if (!whenHidden) {
+      expect(h.provider.requests).toHaveLength(0); expect(v.getView().lastSeq).toBe(1)
+      doc.visibilityState = 'visible'
+      await vi.advanceTimersByTimeAsync(60000)
+    }
+    await vi.waitFor(() => expect(v.getView().lastSeq).toBe(2))
+    expect(h.data).toEqual(next)
+  })
+  it.each([[2500, 2500], [1, 1000], [0, 60000], [-1, 60000], [NaN, 60000], [Infinity, 60000]])(
+    'polls with intervalMs %s after %s ms', async (intervalMs, expected) => {
+      vi.useFakeTimers()
+      const h = make(); settings(h.storage)
+      const v = h.start(undefined, { intervalMs }); await v.saveNow()
+      h.provider.requests.length = 0
+      await vi.advanceTimersByTimeAsync(expected - 1)
+      expect(h.provider.requests).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.provider.requests.map(m => m.type)).toEqual(['escrow_get'])
+    })
+  it('attempts reconnection while hidden when hidden polling is enabled', async () => {
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' })); vi.useFakeTimers()
+    const h = make(); settings(h.storage)
+    const v = h.start(undefined, { whenHidden: true }); await v.saveNow()
+    h.provider.online = false
+    for (const cb of h.provider.peers.get('vault') ?? []) cb('provider', false)
+    expect(v.getView().status).toBe('noProvider'); h.provider.online = true
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(h.provider.join).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await vi.waitFor(() => expect(v.getView().status).toBe('upToDate'))
+    expect(h.provider.join).toHaveBeenCalledTimes(2)
+  })
   it('debounces changes for eight seconds and persists the dirty flag', async () => {
     const h = make(); settings(h.storage); const v = h.start(); await v.saveNow()
     vi.useFakeTimers()

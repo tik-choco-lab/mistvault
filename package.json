@@ -1,6 +1,6 @@
 {
   "name": "@tik-choco/mistvault",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Browser-encrypted distributed vaults with portable transport and optional framework-independent Web Components UI.",
   "type": "module",
   "license": "MPL-2.0",

@@ -84,6 +84,38 @@ function Settings({ vault }) {
 
 共通テーマ変数 `--mist-fg`、`--mist-bg`、`--mist-muted`、`--mist-border`、`--mist-accent`、`--mist-error` に対応し、個別の `--mv-*` が優先されます。
 
+### 別のコンテキストからの操作
+
+Chrome MV3 のオフスクリーンドキュメントなど、別のコンテキストで動作する保管庫も操作できます。`<mistvault-panel>` と Preact の `VaultPanel` は、ローカルの `VaultController` と非同期プロキシの両方に対応する `VaultPanelController` を受け取ります。`VaultChannel` は操作を許可された信頼できるアプリ内のコンテキスト間でのみ使用してください。
+
+拡張機能内で接続済みの `chrome.runtime.Port` を両側で使用する例です。オフスクリーン側の `vault` と設定ページの `<mistvault-panel>` 要素 `panel` は作成済みとします。
+
+```ts
+import { exposeVaultController, connectVaultController } from '@tik-choco/mistvault'
+import type { VaultChannel } from '@tik-choco/mistvault'
+
+function portChannel(port: chrome.runtime.Port): VaultChannel {
+  return {
+    send: message => port.postMessage(message),
+    onMessage(cb) {
+      port.onMessage.addListener(cb)
+      return () => port.onMessage.removeListener(cb)
+    },
+  }
+}
+
+// オフスクリーンドキュメント側
+const stop = exposeVaultController(vault, portChannel(port))
+port.onDisconnect.addListener(stop)
+
+// 設定ページ側
+const controller = connectVaultController(portChannel(port))
+panel.controller = controller
+port.onDisconnect.addListener(() => controller.dispose())
+```
+
+Preact では代わりに `<VaultPanel controller={controller} />` を使用します。`connectVaultController(channel, { timeoutMs })` の RPC タイムアウトは既定で 10 秒です。`exposeVaultController` の戻り値は購読を解除しますが、ローカルの保管庫は終了しません。プロキシが不要になったら `dispose()` を呼びます。最初の状態を受信するまでパネルは読み込み中の表示になります。状態には保管庫コードを含めず、表示・コピー・端末用リンクの操作時だけ `revealCode()` で取得します。表示したコードは既定で 30 秒後に隠れます。`revealTimeoutMs` プロパティまたは Preact の prop、`reveal-timeout-ms` 属性でミリ秒単位の変更ができます。
+
 ## コードとルーム
 
 初期状態は無効です。有効にすると 128 ビットのランダムな保管庫コードを生成し、自動モードになります。同一オリジンのアプリは `tc-vault:settings-v1` を共有し、他のタブの変更にも追従します。アプリ別の進行状況は `tc-vault:app:<app>:v1` に保存します。別のコードに切り替えると、各アプリのシーケンス、ハッシュ、添付情報をリセットします。アプリのローカルデータと有効・無効の設定は残ります。
@@ -98,7 +130,7 @@ mistl escrow rooms add <room>
 
 ## 操作と同期
 
-進行状況と添付キャッシュはコードと実際のルームの組み合わせに属し、どちらかが変わるとリセットします。参加失敗やプロバイダー消失時は、画面が表示中なら 5 秒から最大 60 秒まで待ち時間を倍増して再参加します。online イベントでも再試行します。他のタブの編集も共有の未保存フラグと編集世代に記録し、書き込みタブは保存前と定期確認で読み取ります。保存後は、そのスナップショット以降に編集がない場合だけ未保存フラグを解除します。
+進行状況と添付キャッシュはコードと実際のルームの組み合わせに属し、どちらかが変わるとリセットします。参加失敗やプロバイダー消失時は、既定では画面が表示中なら 5 秒から最大 60 秒まで待ち時間を倍増して再参加します。online イベントでも再試行します。他のタブの編集も共有の未保存フラグと編集世代に記録し、書き込みタブは保存前と定期確認で読み取ります。保存後は、そのスナップショット以降に編集がない場合だけ未保存フラグを解除します。
 
 - `getView()` / `subscribe(cb)`：状態、エラー、時刻、シーケンス、添付件数を取得・購読します。
 - `enable()` / `disable()`：全体を自動モードまたは無効にします。
@@ -110,7 +142,9 @@ mistl escrow rooms add <room>
 
 無効時はノードを作成しません。起動時は最大 20 秒プロバイダーを探し、見つからなくても待ち受けを続けます。最初の復元試行が成功するまでは保存しません。変更から 8 秒間静かになるか、最初の変更から最大 60 秒で保存します。画面が非表示になると可能な範囲で保存します。競合時は取得・マージして最大 3 回保存を試し、失敗は状態に表示して 60 秒後や次の変更で再試行します。
 
-`navigator.locks` があればアプリごとに一つのタブが書き込みます。他のタブは保存通知と、表示中の 60 秒間隔の確認で復元します。ロックの引き継ぎ時も先に復元します。ロック非対応環境ではプロトコルの比較交換とマージで競合を処理します。終了時の保存は完了を保証できないため、アプリ自体のローカル永続化は必要です。localStorage が使用できなくても実行中の設定は保持しますが、再起動後の保持やタブ間共有はできません。
+`navigator.locks` があればアプリごとに一つのタブが書き込みます。他のタブは保存通知と、既定では表示中の 60 秒間隔の確認で復元します。ロックの引き継ぎ時も先に復元します。ロック非対応環境ではプロトコルの比較交換とマージで競合を処理します。終了時の保存は完了を保証できないため、アプリ自体のローカル永続化は必要です。localStorage が使用できなくても実行中の設定は保持しますが、再起動後の保持やタブ間共有はできません。
+
+`createVault`、`createScopeVault`、`createScopeVaultManager` のオプション（`VaultOptions`、`ScopeVaultOptions`、`ScopeVaultManagerOptions`）に `poll?: { intervalMs?: number; whenHidden?: boolean }` を指定できます。既定では画面が表示中のときだけ 60000 ミリ秒間隔で確認します。正の有限値が 1000 ミリ秒未満の場合は 1000 に補正し、不正な値は 60000 に戻します。Chrome MV3 のオフスクリーンドキュメントなどでは `poll: { whenHidden: true }` を指定すると、非表示中も定期確認と再接続を続けます。
 
 ## スコープ別の保管庫
 
