@@ -585,3 +585,70 @@ it('reports a verified tombstone without automatically reviving deleted content'
     expect(transport.sent.filter(s => s.message.type === 'escrow_put')).toHaveLength(1)
   } finally { client.dispose() }
 })
+
+describe('silent providers', () => {
+  // Each provider answers as itself; ids in `silent` keep a connection but never reply.
+  class Providers extends FakeTransport {
+    silent = new Set<string>()
+    override send(_room: string, to: string | null, bytes: Uint8Array) {
+      const message = parseEscrowMessage(bytes)!
+      this.sent.push({ to, message })
+      if (message.type === 'escrow_hello' || !to || this.silent.has(to)) return
+      if (message.type === 'escrow_get') queueMicrotask(() => this.emit({ v: 1, type: 'escrow_head', id: message.id, slot: message.slot, head: this.head }, to))
+    }
+  }
+  const gets = (t: FakeTransport) => t.sent.filter(s => s.message.type === 'escrow_get').map(s => s.to)
+
+  it('fails a GET over to another provider and asks the answering one first afterwards', async () => {
+    vi.useFakeTimers()
+    const transport = new Providers(), client = new EscrowClient(transport, 'escrow')
+    try {
+      await client.join(); transport.provider('a'); transport.provider('b'); transport.silent.add('a')
+      transport.head = fixture()
+      const pending = client.getHead(vector.slot)
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(await pending).toEqual(fixture())
+      expect(gets(transport)).toEqual(['a', 'b'])
+      expect(await client.getHead(vector.slot)).toEqual(fixture())
+      expect(gets(transport)).toEqual(['a', 'b', 'b'])
+      expect(client.providers.size).toBe(2)
+    } finally { client.dispose(); vi.useRealTimers() }
+  })
+
+  it('clears the mark when a provider answers again', async () => {
+    vi.useFakeTimers()
+    const transport = new Providers(), client = new EscrowClient(transport, 'escrow')
+    try {
+      await client.join(); transport.provider('a'); transport.silent.add('a')
+      const pending = expect(client.getHead(vector.slot)).rejects.toMatchObject({ code: 'timeout' })
+      await vi.advanceTimersByTimeAsync(4000); await pending
+      transport.silent.delete('a')
+      expect(await client.getHead(vector.slot)).toBeNull()
+      transport.silent.add('a')
+      const again = expect(client.getHead(vector.slot)).rejects.toMatchObject({ code: 'timeout' })
+      await vi.advanceTimersByTimeAsync(4000); await again
+      expect(client.providers.size).toBe(1)
+    } finally { client.dispose(); vi.useRealTimers() }
+  })
+
+  it('drops a provider after two timeouts in a row and moves its other requests', async () => {
+    vi.useFakeTimers()
+    const transport = new Providers(), client = new EscrowClient(transport, 'escrow'), changed = vi.fn()
+    try {
+      await client.join(); transport.provider('a'); transport.silent.add('a'); client.onProvider(changed)
+      const first = expect(client.getHead(vector.slot)).rejects.toMatchObject({ code: 'timeout' })
+      await vi.advanceTimersByTimeAsync(4000); await first
+      const second = expect(client.getHead(vector.slot, 1000)).rejects.toMatchObject({ code: 'timeout' })
+      const waiting = client.getHead(vector.slot, 10000)
+      await vi.advanceTimersByTimeAsync(1000); await second
+      expect(client.providers.size).toBe(0)
+      expect(changed).toHaveBeenCalledOnce()
+      transport.provider('b')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await waiting).toBeNull()
+      expect(gets(transport)).toEqual(['a', 'a', 'a', 'b'])
+      client.dispose()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally { client.dispose(); vi.useRealTimers() }
+  })
+})

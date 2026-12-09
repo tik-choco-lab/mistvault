@@ -51,6 +51,8 @@ interface Pending {
   expectedHash?: string
   target?: string
   pinnedTarget?: string
+  ms: number
+  tried: Set<string>
   timer: ReturnType<typeof setTimeout>
   finish(value: EscrowHead | null | PutResult | DeleteResult, error?: EscrowRequestError): void
 }
@@ -60,6 +62,8 @@ export class EscrowClient {
   private readonly transport: EscrowTransport
   private readonly options: Required<EscrowClientOptions>
   private readonly discovered = new Map<string, { maxBlob: number; features?: string[] }>()
+  // Providers whose last request timed out; a matched reply clears the mark, a second timeout drops them.
+  private readonly silent = new Set<string>()
   // LRU favors recent heads of each slot; retained copies survive peer departures.
   private readonly headProviders = new Map<string, { slot: string; providers: Set<string>; complete: boolean; broadcast: boolean }>()
   private historyEvicted = false
@@ -90,6 +94,7 @@ export class EscrowClient {
       this.transport.leave(this.room)
       this.joining = null
       this.joined = false
+      this.silent.clear()
     }
     if (!this.joining) {
       this.subscriptions.push(
@@ -98,13 +103,7 @@ export class EscrowClient {
           if (this.closed) return
           if (joined) {
             try { this.send({ v: 1, type: 'escrow_hello' }, id) } catch { /* pending requests retain their timeout */ }
-          } else {
-            this.discovered.delete(id)
-            for (const cb of this.providerListeners) cb()
-            for (const request of this.pending.values()) {
-              if (request.target === id) { request.target = undefined; this.dispatch(request) }
-            }
-          }
+          } else this.forget(id)
         }),
       )
       let timer: ReturnType<typeof setTimeout>
@@ -162,8 +161,30 @@ export class EscrowClient {
     for (const unsubscribe of this.subscriptions.splice(0)) unsubscribe()
     for (const request of [...this.pending.values()]) request.finish(null, new EscrowRequestError('closed', 'Escrow client closed'))
     this.discovered.clear()
+    this.silent.clear()
     this.headProviders.clear()
     this.transport.leave(this.room)
+  }
+  private forget(id: string): void {
+    this.silent.delete(id)
+    if (!this.discovered.delete(id)) return
+    for (const cb of this.providerListeners) cb()
+    for (const request of this.pending.values()) {
+      if (request.target === id) { request.target = undefined; this.dispatch(request) }
+    }
+  }
+  /** A silent provider may hold a stale connection, for example after its node ID was reused. */
+  private expire(request: Pending): void {
+    const target = request.target
+    const retry = !!target && !this.closed && request.message.type === 'escrow_get' && !request.pinnedTarget &&
+      [...this.discovered.keys()].some(id => !request.tried.has(id))
+    if (retry) { request.target = undefined; request.timer = setTimeout(() => this.expire(request), request.ms) }
+    else request.finish(null, new EscrowRequestError('timeout', 'Escrow request timed out'))
+    if (target && !this.closed && this.discovered.has(target)) {
+      if (this.silent.has(target)) this.forget(target)
+      else this.silent.add(target)
+    }
+    if (retry && this.pending.has(request.message.id)) this.dispatch(request)
   }
   getHead(slot: string, timeoutMs = this.options.getTimeoutMs): Promise<EscrowHead | null> {
     if (!SLOT_RE.test(slot)) return Promise.reject(new Error('Invalid escrow slot'))
@@ -341,8 +362,8 @@ export class EscrowClient {
     return new Promise((resolve, reject) => {
       const cancel = () => request.finish(null, new EscrowRequestError('timeout', 'Escrow save cancelled'))
       const request: Pending = {
-        message, expectedHash: hash, writer, pinnedTarget,
-        timer: setTimeout(() => request.finish(null, new EscrowRequestError('timeout', 'Escrow request timed out')), ms),
+        message, expectedHash: hash, writer, pinnedTarget, ms, tried: new Set(),
+        timer: setTimeout(() => this.expire(request), ms),
         finish: (value, error) => {
           if (!this.pending.delete(message.id)) return
           clearTimeout(request.timer)
@@ -367,7 +388,9 @@ export class EscrowClient {
   }
   private dispatch(request: Pending): void {
     if (request.target || this.closed) return
-    const entries = [...this.discovered].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    // Prefer providers this request has not tried and that answered last, then a stable id order.
+    const rank = (id: string) => (request.tried.has(id) ? 2 : 0) + (this.silent.has(id) ? 1 : 0)
+    const entries = [...this.discovered].sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
     const target = request.pinnedTarget
       ? entries.find(([id]) => id === request.pinnedTarget)
       : entries.find(([, provider]) => request.message.type !== 'escrow_put' || provider.maxBlob >= request.message.head.size)
@@ -392,6 +415,7 @@ export class EscrowClient {
       this.rememberProvider(request.expectedHash!, request.message.head.slot, target[0])
     }
     request.target = target[0]
+    request.tried.add(target[0])
     try { this.send(request.message, target[0]) }
     catch (error) { request.finish(null, new EscrowRequestError('transport', String(error))) }
   }
@@ -427,6 +451,7 @@ export class EscrowClient {
     if (!this.discovered.has(fromId) || !('id' in message)) return
     const request = this.pending.get(message.id)
     if (!request || request.target !== fromId) return
+    this.silent.delete(fromId)
     const slot = request.message.type === 'escrow_put' ? request.message.head.slot : request.message.slot
     if (message.type === 'escrow_head' && request.message.type === 'escrow_get' && message.slot === slot) {
       const hash = message.head && await verifyHead(message.head, { ...this.options, slot, writer: message.head.writer })
