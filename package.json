@@ -39,11 +39,10 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"require('fs').copyFileSync('src/preact/ui.css','dist/preact/ui.css')\"",
-    "test": "vitest run --pool=threads --maxWorkers=1",
+    "test": "vitest run --dir src --pool=threads --maxWorkers=1",
     "prepare": "npm run build"
   },
   "devDependencies": {
-    "@tik-choco/mistai": "^0.11.0",
     "happy-dom": "^21.0.4",
     "preact": "^10.29.1",
     "typescript": "~6.0.2",

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { createMistVaultTransport } from '../transport.js'
-import type { MistNodeLike } from '../transport.js'
+import { createMistVaultTransport } from '../../dist/index.js'
+import type { MistNodeLike } from '../../dist/index.js'
 import { createSharedNodeScope } from '@tik-choco/mistai'
 
 it('receives vault events through an existing mistai shared scope', async () => {

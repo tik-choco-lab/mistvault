@@ -1,0 +1,19 @@
+{
+  "name": "mistvault-interop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --pool=threads --maxWorkers=1",
+    "build": "vite build",
+    "test:browser": "node browser.mjs"
+  },
+  "dependencies": {
+    "@tik-choco/mistai": "0.11.0",
+    "@tik-choco/mistlib": "0.8.0-beta.6",
+    "@tik-choco/mistlib-web": "0.3.1-beta.7",
+    "@tik-choco/mistseed": "0.3.1",
+    "playwright": "1.65.2",
+    "ws": "8.23.1"
+  }
+}

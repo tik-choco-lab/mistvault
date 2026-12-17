@@ -1,0 +1,72 @@
+name: Interop
+
+# Read-only: needs no secrets, never pushes, opens a pull request or publishes.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          check-latest: true
+      - name: Test the pair check against a local registry
+        run: node --test scripts/mistlib-pair.test.mjs
+      - name: Check the pinned mistlib pair
+        run: node scripts/mistlib-pair.mjs check --project interop
+      - run: npm ci
+      - run: npm ci --strict-peer-deps
+        working-directory: interop
+      - run: npm ls @tik-choco/mistlib @tik-choco/mistlib-web
+        working-directory: interop
+      - run: npm run typecheck
+        working-directory: interop
+      - run: npm test
+        working-directory: interop
+      - run: npm run build
+        working-directory: interop
+      - run: npx playwright install --with-deps chromium
+        working-directory: interop
+      - run: npm run test:browser
+        working-directory: interop
+
+  # Started by hand only. Produces the files to adopt as an artifact; it does not apply them.
+  update:
+    if: github.event_name == 'workflow_dispatch'
+    needs: interop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          check-latest: true
+      - run: npm ci --strict-peer-deps
+        working-directory: interop
+      - run: npx playwright install --with-deps chromium
+        working-directory: interop
+      - id: pair
+        run: node scripts/mistlib-pair.mjs update --project interop --run typecheck,test,build,test:browser --out "$RUNNER_TEMP/mistlib-pair"
+      - if: steps.pair.outputs.status == 'ready'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mistlib-pair
+          path: ${{ runner.temp }}/mistlib-pair
+          if-no-files-found: error

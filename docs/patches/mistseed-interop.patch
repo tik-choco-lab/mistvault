@@ -1,0 +1,215 @@
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index b7cbeb5..219c656 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -31,6 +31,7 @@ jobs:
+       - run: npm ci
+       - run: npx tsc --noEmit
+       - run: npm test
++      - run: npm run test:interop
+       - id: version
+         run: |
+           v=$(node -p "require('./package.json').version")
+diff --git a/README.ja.md b/README.ja.md
+index 760f3c0..b640680 100644
+--- a/README.ja.md
++++ b/README.ja.md
+@@ -204,7 +204,7 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
+ 
+ ## 開発
+ 
+-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`@tik-choco/mistai` は互換性テストだけで使う devDependency である。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
++`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。単体テストに `@tik-choco/mistai` は要らない。`npm run test:interop` が `interop/` に公開版を入れ、互換性を確かめる。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
+ 
+ ## ステータス
+ 
+diff --git a/README.md b/README.md
+index 72d7df4..760ea78 100644
+--- a/README.md
++++ b/README.md
+@@ -212,7 +212,7 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
+ 
+ ## Development
+ 
+-`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility tests. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
++`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. The unit tests do not need `@tik-choco/mistai`; `npm run test:interop` installs it under `interop/` and checks compatibility with the published package. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
+ 
+ ## Status
+ 
+diff --git a/README.zh.md b/README.zh.md
+index 8cfc369..6134862 100644
+--- a/README.zh.md
++++ b/README.zh.md
+@@ -204,7 +204,7 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
+ 
+ ## 开发
+ 
+-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`@tik-choco/mistai` 是仅用于兼容性测试的 devDependency。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
++`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。单元测试不需要 `@tik-choco/mistai`；`npm run test:interop` 会在 `interop/` 中安装已发布的版本并检查兼容性。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
+ 
+ ## 状态
+ 
+diff --git a/src/__tests__/identity-compat.test.ts b/interop/identity-compat.test.ts
+similarity index 96%
+rename from src/__tests__/identity-compat.test.ts
+rename to interop/identity-compat.test.ts
+index 625f161..ef96b25 100644
+--- a/src/__tests__/identity-compat.test.ts
++++ b/interop/identity-compat.test.ts
+@@ -1,10 +1,10 @@
+-// Tests may import @tik-choco/mistai (devDependency only); this file proves identity wire compatibility.
++// Needs interop/node_modules (npm run test:interop); this file proves identity wire compatibility.
+ import { describe, expect, it, vi } from "vitest";
+ import * as theirs from "@tik-choco/mistai/identity";
+-import * as ours from "../identity/index.js";
+-import { peerDidPayload, signPeerProof } from "../peer.js";
++import * as ours from "../src/identity/index.js";
++import { peerDidPayload, signPeerProof } from "../src/peer.js";
+ import type { MistNodeLike as TheirNode } from "@tik-choco/mistai";
+-import type { MistNodeLike as OurNode } from "../mist-node.js";
++import type { MistNodeLike as OurNode } from "../src/mist-node.js";
+ 
+ const CODES = ["ABCDEFGH1JK1MN0P", "0000000000000000", "ZZZZZZZZZZZZZZZZ"];
+ const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+diff --git a/src/__tests__/mistai-node-compat.test.ts b/interop/mistai-node-compat.test.ts
+similarity index 97%
+rename from src/__tests__/mistai-node-compat.test.ts
+rename to interop/mistai-node-compat.test.ts
+index eb93bff..47d1864 100644
+--- a/src/__tests__/mistai-node-compat.test.ts
++++ b/interop/mistai-node-compat.test.ts
+@@ -2,8 +2,8 @@
+ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+ import { Network, createSharedNodeScope, type MistNodeLike as TheirNode } from "@tik-choco/mistai";
+ import { createDidIdentity, nodeIdForDid } from "@tik-choco/mistai/identity";
+-import type { MistNodeLike as OurNode } from "../mist-node.js";
+-import { flush, memoryStorage } from "./fixtures.js";
++import type { MistNodeLike as OurNode } from "../src/mist-node.js";
++import { flush, memoryStorage } from "../src/__tests__/fixtures.js";
+ 
+ type EventHandler = Parameters<OurNode["onEvent"]>[0];
+ 
+@@ -37,8 +37,8 @@ beforeEach(() => {
+ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+ 
+ async function seed() {
+-  const api = await import("../node.js");
+-  const { createSharedMistaiNode } = await import("../mistai.js");
++  const api = await import("../src/node.js");
++  const { createSharedMistaiNode } = await import("../src/mistai.js");
+   api.configureNode({ app: "example" });
+   return { api, createSharedMistaiNode };
+ }
+diff --git a/interop/package-lock.json b/interop/package-lock.json
+new file mode 100644
+index 0000000..3176972
+--- /dev/null
++++ b/interop/package-lock.json
+@@ -0,0 +1,26 @@
++{
++  "name": "mistseed-interop",
++  "lockfileVersion": 3,
++  "requires": true,
++  "packages": {
++    "": {
++      "name": "mistseed-interop",
++      "dependencies": {
++        "@tik-choco/mistai": "0.11.0"
++      }
++    },
++    "node_modules/@tik-choco/mistai": {
++      "version": "0.11.0",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistai/-/mistai-0.11.0.tgz",
++      "integrity": "sha512-AT+e7TRUu0XRzjPBaIaU3AfhMQ7B/ncT8BW4Hn2NCXhiOoTOkiIshK4/nfbZCLtv7LmovcbOm+n2LU363iWM0A==",
++      "peerDependencies": {
++        "preact": "^10.0.0"
++      },
++      "peerDependenciesMeta": {
++        "preact": {
++          "optional": true
++        }
++      }
++    }
++  }
++}
+diff --git a/interop/package.json b/interop/package.json
+new file mode 100644
+index 0000000..6617157
+--- /dev/null
++++ b/interop/package.json
+@@ -0,0 +1,8 @@
++{
++  "name": "mistseed-interop",
++  "private": true,
++  "type": "module",
++  "dependencies": {
++    "@tik-choco/mistai": "0.11.0"
++  }
++}
+diff --git a/interop/tsconfig.json b/interop/tsconfig.json
+new file mode 100644
+index 0000000..79b84b4
+--- /dev/null
++++ b/interop/tsconfig.json
+@@ -0,0 +1,6 @@
++{
++  "extends": "../tsconfig.json",
++  "compilerOptions": { "rootDir": "..", "noEmit": true },
++  "include": ["."],
++  "exclude": ["node_modules"]
++}
+diff --git a/package-lock.json b/package-lock.json
+index 7b9f5b8..53c2d67 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -9,7 +9,6 @@
+       "version": "0.3.1",
+       "license": "MPL-2.0",
+       "devDependencies": {
+-        "@tik-choco/mistai": "^0.11.0",
+         "@tik-choco/mistlib-web": "0.3.1-beta.4",
+         "fake-indexeddb": "^6.2.8",
+         "typescript": "~6.0.2",
+@@ -327,20 +326,6 @@
+       "dev": true,
+       "license": "MIT"
+     },
+-    "node_modules/@tik-choco/mistai": {
+-      "version": "0.11.0",
+-      "resolved": "https://registry.npmjs.org/@tik-choco/mistai/-/mistai-0.11.0.tgz",
+-      "integrity": "sha512-AT+e7TRUu0XRzjPBaIaU3AfhMQ7B/ncT8BW4Hn2NCXhiOoTOkiIshK4/nfbZCLtv7LmovcbOm+n2LU363iWM0A==",
+-      "dev": true,
+-      "peerDependencies": {
+-        "preact": "^10.0.0"
+-      },
+-      "peerDependenciesMeta": {
+-        "preact": {
+-          "optional": true
+-        }
+-      }
+-    },
+     "node_modules/@tik-choco/mistlib": {
+       "version": "0.7.3-beta.5",
+       "resolved": "https://registry.npmjs.org/@tik-choco/mistlib/-/mistlib-0.7.3-beta.5.tgz",
+diff --git a/package.json b/package.json
+index a0708d7..98e09bd 100644
+--- a/package.json
++++ b/package.json
+@@ -85,7 +85,8 @@
+   "scripts": {
+     "build": "tsc -p tsconfig.build.json",
+     "pretest": "npm run build",
+-    "test": "vitest run",
++    "test": "vitest run --dir src",
++    "test:interop": "npm ci --prefix interop --strict-peer-deps && tsc -p interop && vitest run --dir interop",
+     "sync-vectors": "node scripts/sync-vectors.mjs",
+     "prepare": "npm run build"
+   },
+@@ -98,7 +99,6 @@
+     }
+   },
+   "devDependencies": {
+-    "@tik-choco/mistai": "^0.11.0",
+     "@tik-choco/mistlib-web": "0.3.1-beta.4",
+     "fake-indexeddb": "^6.2.8",
+     "typescript": "~6.0.2",
