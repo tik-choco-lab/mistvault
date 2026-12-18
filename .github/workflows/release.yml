@@ -32,6 +32,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      - run: node scripts/legacy-data/check.mjs --registry
       - id: version
         run: |
           v=$(node -p "require('./package.json').version") name=$(node -p "require('./package.json').name")

@@ -1,0 +1,30 @@
+{
+  "versions": [
+    {
+      "version": "0.2.0",
+      "gitHead": "ed423f3b7f3f960bbbf0c11c566c368259d72380",
+      "integrity": "sha512-gyAOUg8wZj64FrexCgBtKlZ7zyv0DCOj/aSO60tXGjHKm4LifTg0Lof2UrSqWTZwEw8/6pbrpugvEGnfZiTRHw=="
+    },
+    {
+      "version": "0.3.0",
+      "gitHead": "30359d259ce2853981d3d51c7c6c10de6fd25c50",
+      "integrity": "sha512-5499aZ35cyKJ+N3imetpbonEfHsR3J/y1LT9bCzrjFoHhw1Med5l7BYx2L/TBp78kqiOYF06pUzEZG4zCYCn9A=="
+    },
+    {
+      "version": "0.3.1",
+      "gitHead": "d7006d12938ca1af900cee7178c34c72e5aaa9c5",
+      "integrity": "sha512-Vnggbtp5ORp1yZq2tkDV2N4fO6Cxpc9Fub1onODGDTpR00Gj6BGmRvuJ7WbWfYjecUiBKl8m/gL4tHLN9vhW2Q=="
+    },
+    {
+      "version": "0.4.0",
+      "gitHead": "4c91ca40e3fe77b34752fe93aea10ef909876536",
+      "integrity": "sha512-RY11NDKuuf+uR390If/VXMGoMWbq/HCwioC/rJW6VGlWCqWEp9T8c9XxH5UbkBio85zFuXUiEjPy2AVKqvjVcQ=="
+    },
+    {
+      "version": "0.4.1",
+      "gitHead": "cd6731c30a33efa29343cd9ea861e19bd8ca430b",
+      "integrity": "sha512-Kd8YCgBUI+CkNM7n8Z9XeBXUQzyiYKcEoyIu5PnJq3Z+BxiArfjJb73YeXJ/7zIso66EfFQfRR3kKRKzftvi/Q=="
+    }
+  ],
+  "excluded": []
+}

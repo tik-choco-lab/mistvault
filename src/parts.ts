@@ -84,6 +84,8 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
       const head = await client.getHead(keys.slot)
       if (!ctx.active()) return
       if (head && !await verifyHead(head, { slot: keys.slot, writer: keys.writer })) throw new Error('Invalid part head')
+      // A newer part format is never replaced with bytes in this version's format.
+      if (head && head.schema !== PART_SCHEMA) throw new Error('Unsupported part schema')
       if (!head) invalidatePart(ctx, id)
       const tracked = state.parts[id]
       if (head && tracked?.hash === hash && tracked.seq === head.seq && !ctx.collecting?.has(id)) {

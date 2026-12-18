@@ -1,0 +1,48 @@
+name: Legacy data
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node scripts/legacy-data/check.mjs
+      - run: node --test scripts/legacy-data/*.test.mjs
+      - run: npx vitest run src/regressions/legacy-data.test.ts
+
+  cross-version:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci && npm run build
+      - run: node scripts/legacy-data/cross.mjs --out "$RUNNER_TEMP/legacy-data"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-data-matrix
+          path: ${{ runner.temp }}/legacy-data
+          if-no-files-found: error

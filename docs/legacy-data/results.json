@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-17T23:59:36.364Z",
+  "node": "v24.23.0",
+  "commit": "274a431706c15571fb12044b81c6e50b599d8453",
+  "dirty": true,
+  "results": [
+    {
+      "version": "0.2.0",
+      "backward": {
+        "ok": true,
+        "ms": 96
+      },
+      "migration": {
+        "ok": true,
+        "ms": 12
+      },
+      "forward": {
+        "ok": true,
+        "ms": 16
+      }
+    },
+    {
+      "version": "0.3.0",
+      "backward": {
+        "ok": true,
+        "ms": 58
+      },
+      "migration": {
+        "ok": true,
+        "ms": 9
+      },
+      "forward": {
+        "ok": true,
+        "ms": 15
+      }
+    },
+    {
+      "version": "0.3.1",
+      "backward": {
+        "ok": true,
+        "ms": 56
+      },
+      "migration": {
+        "ok": true,
+        "ms": 8
+      },
+      "forward": {
+        "ok": true,
+        "ms": 14
+      }
+    },
+    {
+      "version": "0.4.0",
+      "backward": {
+        "ok": true,
+        "ms": 57
+      },
+      "migration": {
+        "ok": true,
+        "ms": 8
+      },
+      "forward": {
+        "ok": true,
+        "ms": 13
+      }
+    },
+    {
+      "version": "0.4.1",
+      "backward": {
+        "ok": true,
+        "ms": 59
+      },
+      "migration": {
+        "ok": true,
+        "ms": 9
+      },
+      "forward": {
+        "ok": true,
+        "ms": 15
+      }
+    }
+  ]
+}

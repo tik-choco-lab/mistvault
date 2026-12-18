@@ -1,0 +1,766 @@
+{
+  "generator": {
+    "package": "@tik-choco/mistvault",
+    "version": "0.4.1",
+    "gitHead": "cd6731c30a33efa29343cd9ea861e19bd8ca430b",
+    "integrity": "sha512-Kd8YCgBUI+CkNM7n8Z9XeBXUQzyiYKcEoyIu5PnJq3Z+BxiArfjJb73YeXJ/7zIso66EfFQfRR3kKRKzftvi/Q==",
+    "tarballSha1": "933c576889b072ce6a5077c45d3f15b6f7fd8f13",
+    "scriptSha256": "b6a46c2bb4dcd8bb57cc391977336873e6fe65b0eb73a1fcc3827ca5dbcdfc76",
+    "libSha256": "88b3c0334f0110dd3cca7d780b50a73904e34b64638dac0d38987ead54c9e3f3",
+    "node": "v24.23.0",
+    "generatedAt": "2026-12-18T00:00:00.000Z",
+    "command": "node scripts/legacy-data/generate.mjs --version 0.4.1"
+  },
+  "notice": "Dummy test data. The vault code, keys, signatures and ciphertext derive from a fake test code and protect nothing real.",
+  "app": "fixture-app",
+  "room": "fixture-room",
+  "code": "tcv1-dummytestcodenotasecretaaa",
+  "roomId": "fixture-scope",
+  "vector": {
+    "slot": "f07a5b5be1c8ef4609958f767e53e6ae",
+    "writer": "mUaEOZcygLoXuqvRyBN440jjKFUKA4bcBiKDUO6_KAo",
+    "autoRoom": "tce-75ccfa7c694d3c53f7a8f4bf"
+  },
+  "first": {
+    "provider": {
+      "heads": {
+        "85d3159e29d5be02d4ad49f534870dba": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "85d3159e29d5be02d4ad49f534870dba",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-f975f032dc82eec0d4bd607a0de008955958a37150875200294f926e1a1b821d",
+          "size": 124,
+          "sha256": "f975f032dc82eec0d4bd607a0de008955958a37150875200294f926e1a1b821d",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "UIJ8OpcOX7AcprL0-PXMknG4vX2NIi2g37dEngRCA_c",
+          "at": 1797552000000,
+          "sig": "gLOc_rYj8iObHC7LIf6g9JfM3asm4mZ58iBLdv7OqNaCJPoLdApoTqz8_lzj1JZ0sPEEVXjhTHvlhsq4gy_mDg"
+        },
+        "1a6ee02292c33c06ec7efcdb9e906513": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "1a6ee02292c33c06ec7efcdb9e906513",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-cb231653567994af8b45ca80764826bce9418a144b45b8ac820186d0741f6760",
+          "size": 124,
+          "sha256": "cb231653567994af8b45ca80764826bce9418a144b45b8ac820186d0741f6760",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "V8N3XFnGxL6nrnqAd6Fw0-njc8IwiBQcbt0KnBTF2D4",
+          "at": 1797552000000,
+          "sig": "fRxgtDN1WAmd-y6x4cAvcJ1-bTKik1SrhZCWLHKveqt5EjzQIrc5P-NNZi6rvvf3XOKsSQKtaJq7wJPesXfSBw"
+        },
+        "ef747e7514bd78d1e81e49b33d8d378c": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "ef747e7514bd78d1e81e49b33d8d378c",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-8fae6a352ed1e4f7f73bec345d91ecdd2241ae52d4ef77ebd41807d3b878a547",
+          "size": 93,
+          "sha256": "8fae6a352ed1e4f7f73bec345d91ecdd2241ae52d4ef77ebd41807d3b878a547",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "4nXXbpS-iazVbqczupNbyw5HKLKgWaqkhrFotquk-VA",
+          "at": 1797552000000,
+          "sig": "klvdf1nVNjZw-U5jZeIIeoG02vR8_eTmwvpmrjojb2Lj7b3tLXVfEbLZbmp1iCxh7e0pXWRpPW95qfoA5Jt0Dg"
+        },
+        "95d2ce6e756ac573823e7ee734461e34": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "95d2ce6e756ac573823e7ee734461e34",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-56b4d1f3c06815737fd615a1c84d04fedfc348df5ee3d3880d1d727020fc74f7",
+          "size": 40,
+          "sha256": "56b4d1f3c06815737fd615a1c84d04fedfc348df5ee3d3880d1d727020fc74f7",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "8-WU6ZoPiK7wi8r3Q9n5B4xyCybXMSMy_D2jlUBdv2Q",
+          "at": 1797552000000,
+          "sig": "Xm9LCOv45L3YC0JRtrBS81rcUu02Vf2oVj7qupKBbuRZsPWgxMEDoDhjKg-q_i0nD7TLMZfkqJpTdZtMvaf0CA"
+        },
+        "73cc7eac30ce44cc4a39d16b299f6715": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "73cc7eac30ce44cc4a39d16b299f6715",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-b3babbb10554eeaedaaa8d25bc1cf2e496fc34dd41d34949e63154279757dbd3",
+          "size": 213,
+          "sha256": "b3babbb10554eeaedaaa8d25bc1cf2e496fc34dd41d34949e63154279757dbd3",
+          "comp": "gzip",
+          "schema": "fixture/notes/1",
+          "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+          "at": 1797552000000,
+          "sig": "DJRpEQRQIK13p09PcM5nYiw0xmhv-QPUjBURCn5v4DvTSP1jVRQ9R1o_wFK3LikeZITbOjhhooSKDi0Q0FJ4CQ"
+        }
+      },
+      "tombstones": {},
+      "blobs": {
+        "cid-f975f032dc82eec0d4bd607a0de008955958a37150875200294f926e1a1b821d": "EJHaQPkT9nLXUEY2KpTeW5/RsVnGlV/hiuEdAFnl/x7rnb9aj+TAt2lrIQPhJM7+zAhUhSwZf9ZPiaYxM6d3g1YPvzEqcYocdGXhjE10GE2e26/X+w9rpVJrTR24j2myvX5atqj3DFRwIAPg+A0mJ903eya5LjXvWWSU1g==",
+        "cid-cb231653567994af8b45ca80764826bce9418a144b45b8ac820186d0741f6760": "Q5J3uNZBdg85dzxdYLTJyrT3b4AP/zt8Z0L0F+WR0kX1Z2cuCjJPN8RVEfDYCkmEBRjV+O51eFwJ49ajLISY6kO4oVR48BUyaqJOPjImdGQz+W6FyjXlkcppdXH/4FuU8pTRfqy4YnrNsJU9+h76HOfTRd+zULptmFRD8g==",
+        "cid-8fae6a352ed1e4f7f73bec345d91ecdd2241ae52d4ef77ebd41807d3b878a547": "PolkhYAuiDlsZS/8dF2cLcNUYm/rNLCmidGiFhYPx446yTCdQ08tqMXrLgDV4VoPnVK5vMsvFCkLTPp1KVdPd34pMCwYDFsQeYfyDWKUlgyJEW4G42IqSkxZeFl1",
+        "cid-56b4d1f3c06815737fd615a1c84d04fedfc348df5ee3d3880d1d727020fc74f7": "/vg/Ny3FvXRLN4IHpeG7Eagy/a1adqvKFLA71HuL84lDBshkCUsxyQ==",
+        "cid-b3babbb10554eeaedaaa8d25bc1cf2e496fc34dd41d34949e63154279757dbd3": "wQFku6ukaM4EOJlDH3esqluH6yWiCztyTGub9XHJO6cCgYsumgqqSY9ytCdVMoH+FIFPa7iQiLHSqfpFQ/+tOYZQ+Oi/hlOSZvUiTUtm/Xf9Alj62G7D08PhjQYtEQYBtoJ2GPFcaBhD+kgSauRSNN1PN/Q2+4lMyAE6qPC/OraBgPUXq2PDhPKU7yIytR/J5d89AnOh18982HvD2ozqnBxn6d3QMmQi3Uq+Kbm25XU2ZBkSKpwgisfrU92xU/UL5vRH/eHnzAzxaAHUtMxmHTpH/udr"
+      }
+    },
+    "storage": {
+      "tc-vault:settings-v1": "{\"v\":1,\"code\":\"tcv1-dummytestcodenotasecretaaa\",\"mode\":\"custom\",\"room\":\"fixture-room\",\"rev\":1}",
+      "tc-vault:app:fixture-app:v1": "{\"v\":1,\"enabled\":true,\"lastSeq\":1,\"lastHash\":\"194e7c5b80f14168b603a0f432a2dfc09962292cf009fffeae3147f2d116cb8e\",\"dirty\":false,\"savedAt\":1797552000000,\"restoredAt\":0,\"parts\":{\"file-a.0\":{\"seq\":1,\"hash\":\"87ca15c1d02efac38e1201c86759a192843c38d22f6ca140bc3363d2525eda7f\",\"headHash\":\"a515336904c5bf13b5acae44777b6f40ff2669529ab5622966afed3fe871bc84\"},\"file-a.1\":{\"seq\":1,\"hash\":\"3f9f6398cc0f5e7293b7a616e11bcd7d2a24df07d44fb011c392ac1986df829a\",\"headHash\":\"bf2e2e650f16d3f08d48e7ecf6c05f290476a018ce4a843730bc134797215ef5\"},\"file-a.2\":{\"seq\":1,\"hash\":\"2acc58957d6092a631d6e782f0e479492830d0bbdf33d9e3a0417ad75e95c40e\",\"headHash\":\"949ade006940f2406b99feb848e988f3136ee3c899a9e72224a4ed1f89afde21\"},\"removed\":{\"seq\":1,\"hash\":\"e7dabdea084757c66b9ef39f3f206d075bca01e18e476036f3c9a7681e50a4f7\",\"headHash\":\"09abb74be6928d1e4fe3a3a4da6b67326a94a82dcdabd8685b90acc397c11c1f\"}},\"omitted\":[],\"scope\":\"73cc7eac30ce44cc4a39d16b299f6715\\nfixture-room\",\"editVersion\":3,\"editToken\":\"fe770fa5-2218-4265-9878-526d8726a2f9\",\"partsObservedSeq\":1}"
+    },
+    "box": {
+      "records": {
+        "note": {
+          "at": 1,
+          "value": "一日目"
+        },
+        "diary": {
+          "at": 1,
+          "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+        }
+      },
+      "files": [
+        {
+          "id": "file-a.0",
+          "size": 96
+        },
+        {
+          "id": "file-a.1",
+          "size": 96
+        },
+        {
+          "id": "file-a.2",
+          "size": 65
+        },
+        {
+          "id": "removed",
+          "size": 12
+        }
+      ]
+    },
+    "parts": {
+      "file-a.0": "ACVKb5S53gMoTXKXvOEGK1B1mr/kCS5TeJ3C5wwxVnugxeoPNFl+o8jtEjdcgabL8BU6X4SpzvMYPWKHrNH2G0Bliq/U+R5DaI2y1/whRmuQtdr/JEluk7jdAidMcZa7",
+      "file-a.1": "4AUqT3SZvuMILVJ3nMHmCzBVep/E6Q4zWH2ix+wRNluApcrvFDleg6jN8hc8YYar0PUaP2SJrtP4HUJnjLHW+yBFao+02f4jSG2St9wBJktwlbrfBClOc5i94gcsUXab",
+      "file-a.2": "wOUKL1R5nsPoDTJXfKHG6xA1Wn+kye4TOF2Cp8zxFjtgharP9Bk+Y4it0vccQWaLsNX6H0RpjrPY/SJHbJG22wA=",
+      "removed": "5YmK6Zmk5LqI5a6a"
+    },
+    "expected": {
+      "slot": "73cc7eac30ce44cc4a39d16b299f6715",
+      "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+      "autoRoom": "tce-b1ad62623118b405c1f01611",
+      "slots": {
+        "73cc7eac30ce44cc4a39d16b299f6715": {
+          "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+          "seq": 1,
+          "parent": null,
+          "schema": "fixture/notes/1",
+          "comp": "gzip",
+          "plaintextSha256": "d31fab94bb75a2d91b8a030fdd77fb040d49f355e020b87b65af6055c5d6ddbb"
+        },
+        "85d3159e29d5be02d4ad49f534870dba": {
+          "writer": "UIJ8OpcOX7AcprL0-PXMknG4vX2NIi2g37dEngRCA_c",
+          "partId": "file-a.0",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "87ca15c1d02efac38e1201c86759a192843c38d22f6ca140bc3363d2525eda7f"
+        },
+        "1a6ee02292c33c06ec7efcdb9e906513": {
+          "writer": "V8N3XFnGxL6nrnqAd6Fw0-njc8IwiBQcbt0KnBTF2D4",
+          "partId": "file-a.1",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "3f9f6398cc0f5e7293b7a616e11bcd7d2a24df07d44fb011c392ac1986df829a"
+        },
+        "ef747e7514bd78d1e81e49b33d8d378c": {
+          "writer": "4nXXbpS-iazVbqczupNbyw5HKLKgWaqkhrFotquk-VA",
+          "partId": "file-a.2",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "2acc58957d6092a631d6e782f0e479492830d0bbdf33d9e3a0417ad75e95c40e"
+        },
+        "95d2ce6e756ac573823e7ee734461e34": {
+          "writer": "8-WU6ZoPiK7wi8r3Q9n5B4xyCybXMSMy_D2jlUBdv2Q",
+          "partId": "removed",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "e7dabdea084757c66b9ef39f3f206d075bca01e18e476036f3c9a7681e50a4f7"
+        }
+      },
+      "body": {
+        "files": [
+          {
+            "id": "file-a.0",
+            "size": 96
+          },
+          {
+            "id": "file-a.1",
+            "size": 96
+          },
+          {
+            "id": "file-a.2",
+            "size": 65
+          },
+          {
+            "id": "removed",
+            "size": 12
+          }
+        ],
+        "records": {
+          "diary": {
+            "at": 1,
+            "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+          },
+          "note": {
+            "at": 1,
+            "value": "一日目"
+          }
+        }
+      },
+      "chunks": [
+        "file-a.0",
+        "file-a.1",
+        "file-a.2"
+      ],
+      "fileSha256": "73ea4e762e2440c42864b5db632d756001f14f43641692c8b142d912b6e6dc95"
+    }
+  },
+  "second": {
+    "provider": {
+      "heads": {
+        "85d3159e29d5be02d4ad49f534870dba": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "85d3159e29d5be02d4ad49f534870dba",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-f975f032dc82eec0d4bd607a0de008955958a37150875200294f926e1a1b821d",
+          "size": 124,
+          "sha256": "f975f032dc82eec0d4bd607a0de008955958a37150875200294f926e1a1b821d",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "UIJ8OpcOX7AcprL0-PXMknG4vX2NIi2g37dEngRCA_c",
+          "at": 1797552000000,
+          "sig": "gLOc_rYj8iObHC7LIf6g9JfM3asm4mZ58iBLdv7OqNaCJPoLdApoTqz8_lzj1JZ0sPEEVXjhTHvlhsq4gy_mDg"
+        },
+        "1a6ee02292c33c06ec7efcdb9e906513": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "1a6ee02292c33c06ec7efcdb9e906513",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-cb231653567994af8b45ca80764826bce9418a144b45b8ac820186d0741f6760",
+          "size": 124,
+          "sha256": "cb231653567994af8b45ca80764826bce9418a144b45b8ac820186d0741f6760",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "V8N3XFnGxL6nrnqAd6Fw0-njc8IwiBQcbt0KnBTF2D4",
+          "at": 1797552000000,
+          "sig": "fRxgtDN1WAmd-y6x4cAvcJ1-bTKik1SrhZCWLHKveqt5EjzQIrc5P-NNZi6rvvf3XOKsSQKtaJq7wJPesXfSBw"
+        },
+        "ef747e7514bd78d1e81e49b33d8d378c": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "ef747e7514bd78d1e81e49b33d8d378c",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-8fae6a352ed1e4f7f73bec345d91ecdd2241ae52d4ef77ebd41807d3b878a547",
+          "size": 93,
+          "sha256": "8fae6a352ed1e4f7f73bec345d91ecdd2241ae52d4ef77ebd41807d3b878a547",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "4nXXbpS-iazVbqczupNbyw5HKLKgWaqkhrFotquk-VA",
+          "at": 1797552000000,
+          "sig": "klvdf1nVNjZw-U5jZeIIeoG02vR8_eTmwvpmrjojb2Lj7b3tLXVfEbLZbmp1iCxh7e0pXWRpPW95qfoA5Jt0Dg"
+        },
+        "95d2ce6e756ac573823e7ee734461e34": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "95d2ce6e756ac573823e7ee734461e34",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-56b4d1f3c06815737fd615a1c84d04fedfc348df5ee3d3880d1d727020fc74f7",
+          "size": 40,
+          "sha256": "56b4d1f3c06815737fd615a1c84d04fedfc348df5ee3d3880d1d727020fc74f7",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "8-WU6ZoPiK7wi8r3Q9n5B4xyCybXMSMy_D2jlUBdv2Q",
+          "at": 1797552000000,
+          "sig": "Xm9LCOv45L3YC0JRtrBS81rcUu02Vf2oVj7qupKBbuRZsPWgxMEDoDhjKg-q_i0nD7TLMZfkqJpTdZtMvaf0CA"
+        },
+        "73cc7eac30ce44cc4a39d16b299f6715": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "73cc7eac30ce44cc4a39d16b299f6715",
+          "seq": 2,
+          "parent": "194e7c5b80f14168b603a0f432a2dfc09962292cf009fffeae3147f2d116cb8e",
+          "cid": "cid-700a47a0c249e015a57f686ae6615f82347938063df2c86ad334333f5bd938d6",
+          "size": 208,
+          "sha256": "700a47a0c249e015a57f686ae6615f82347938063df2c86ad334333f5bd938d6",
+          "comp": "gzip",
+          "schema": "fixture/notes/1",
+          "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+          "at": 1797552000000,
+          "sig": "-7vXFK7rsyiWmc3yBJvpqo86AwJfvwvN7UJyviMJ0mEwAvKKtXTDnVN_4rv2hbj8ifI1C2arf90kvsX_TJTQAg"
+        }
+      },
+      "tombstones": {},
+      "blobs": {
+        "cid-f975f032dc82eec0d4bd607a0de008955958a37150875200294f926e1a1b821d": "EJHaQPkT9nLXUEY2KpTeW5/RsVnGlV/hiuEdAFnl/x7rnb9aj+TAt2lrIQPhJM7+zAhUhSwZf9ZPiaYxM6d3g1YPvzEqcYocdGXhjE10GE2e26/X+w9rpVJrTR24j2myvX5atqj3DFRwIAPg+A0mJ903eya5LjXvWWSU1g==",
+        "cid-cb231653567994af8b45ca80764826bce9418a144b45b8ac820186d0741f6760": "Q5J3uNZBdg85dzxdYLTJyrT3b4AP/zt8Z0L0F+WR0kX1Z2cuCjJPN8RVEfDYCkmEBRjV+O51eFwJ49ajLISY6kO4oVR48BUyaqJOPjImdGQz+W6FyjXlkcppdXH/4FuU8pTRfqy4YnrNsJU9+h76HOfTRd+zULptmFRD8g==",
+        "cid-8fae6a352ed1e4f7f73bec345d91ecdd2241ae52d4ef77ebd41807d3b878a547": "PolkhYAuiDlsZS/8dF2cLcNUYm/rNLCmidGiFhYPx446yTCdQ08tqMXrLgDV4VoPnVK5vMsvFCkLTPp1KVdPd34pMCwYDFsQeYfyDWKUlgyJEW4G42IqSkxZeFl1",
+        "cid-56b4d1f3c06815737fd615a1c84d04fedfc348df5ee3d3880d1d727020fc74f7": "/vg/Ny3FvXRLN4IHpeG7Eagy/a1adqvKFLA71HuL84lDBshkCUsxyQ==",
+        "cid-b3babbb10554eeaedaaa8d25bc1cf2e496fc34dd41d34949e63154279757dbd3": "wQFku6ukaM4EOJlDH3esqluH6yWiCztyTGub9XHJO6cCgYsumgqqSY9ytCdVMoH+FIFPa7iQiLHSqfpFQ/+tOYZQ+Oi/hlOSZvUiTUtm/Xf9Alj62G7D08PhjQYtEQYBtoJ2GPFcaBhD+kgSauRSNN1PN/Q2+4lMyAE6qPC/OraBgPUXq2PDhPKU7yIytR/J5d89AnOh18982HvD2ozqnBxn6d3QMmQi3Uq+Kbm25XU2ZBkSKpwgisfrU92xU/UL5vRH/eHnzAzxaAHUtMxmHTpH/udr",
+        "cid-700a47a0c249e015a57f686ae6615f82347938063df2c86ad334333f5bd938d6": "+eReQLECSfInff/oJEx3TLrtYiXwlLJAM7OTR2fWhrwEsvszUNRzojCqmGVHzgvbG31ySkGLGsEqvE7cBdfjplqWFAmlgpYcJxCSmYWQ2p5Lip2skWBoS9HXzwdaBkeF2CoUc43QMgZJRZ5MoPJ2YB0aJOJq+dzkhJr/ltwfgmPN3Li6TqAcw9ea+FnLEYjjW9//mHx0PVNPNvcAcRo5S1WzUg0gKbl797G8o9S7Akx24tP6p9fKZDcOrq7SjPgRnxZHrtKqBKOrEMD2SpdrEQ=="
+      }
+    },
+    "storage": {
+      "tc-vault:settings-v1": "{\"v\":1,\"code\":\"tcv1-dummytestcodenotasecretaaa\",\"mode\":\"custom\",\"room\":\"fixture-room\",\"rev\":1}",
+      "tc-vault:app:fixture-app:v1": "{\"v\":1,\"enabled\":true,\"lastSeq\":2,\"lastHash\":\"4481b876315526ff9604a07e6ae844baa9ef929ee52d297e09c72391f7bae354\",\"dirty\":false,\"savedAt\":1797552000000,\"restoredAt\":0,\"parts\":{\"file-a.0\":{\"seq\":1,\"hash\":\"87ca15c1d02efac38e1201c86759a192843c38d22f6ca140bc3363d2525eda7f\",\"headHash\":\"a515336904c5bf13b5acae44777b6f40ff2669529ab5622966afed3fe871bc84\"},\"file-a.1\":{\"seq\":1,\"hash\":\"3f9f6398cc0f5e7293b7a616e11bcd7d2a24df07d44fb011c392ac1986df829a\",\"headHash\":\"bf2e2e650f16d3f08d48e7ecf6c05f290476a018ce4a843730bc134797215ef5\"},\"file-a.2\":{\"seq\":1,\"hash\":\"2acc58957d6092a631d6e782f0e479492830d0bbdf33d9e3a0417ad75e95c40e\",\"headHash\":\"949ade006940f2406b99feb848e988f3136ee3c899a9e72224a4ed1f89afde21\"},\"removed\":{\"seq\":1,\"hash\":\"e7dabdea084757c66b9ef39f3f206d075bca01e18e476036f3c9a7681e50a4f7\",\"headHash\":\"09abb74be6928d1e4fe3a3a4da6b67326a94a82dcdabd8685b90acc397c11c1f\",\"unreferencedSince\":1797552000000}},\"omitted\":[],\"scope\":\"73cc7eac30ce44cc4a39d16b299f6715\\nfixture-room\",\"editVersion\":4,\"editToken\":\"35bbeef1-47a7-4b49-94e2-97c7c76ba591\",\"partsObservedSeq\":2}"
+    },
+    "box": {
+      "records": {
+        "note": {
+          "at": 2,
+          "value": "二日目 ✨"
+        },
+        "diary": {
+          "at": 1,
+          "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+        }
+      },
+      "files": [
+        {
+          "id": "file-a.0",
+          "size": 96
+        },
+        {
+          "id": "file-a.1",
+          "size": 96
+        },
+        {
+          "id": "file-a.2",
+          "size": 65
+        }
+      ]
+    },
+    "parts": {
+      "file-a.0": "ACVKb5S53gMoTXKXvOEGK1B1mr/kCS5TeJ3C5wwxVnugxeoPNFl+o8jtEjdcgabL8BU6X4SpzvMYPWKHrNH2G0Bliq/U+R5DaI2y1/whRmuQtdr/JEluk7jdAidMcZa7",
+      "file-a.1": "4AUqT3SZvuMILVJ3nMHmCzBVep/E6Q4zWH2ix+wRNluApcrvFDleg6jN8hc8YYar0PUaP2SJrtP4HUJnjLHW+yBFao+02f4jSG2St9wBJktwlbrfBClOc5i94gcsUXab",
+      "file-a.2": "wOUKL1R5nsPoDTJXfKHG6xA1Wn+kye4TOF2Cp8zxFjtgharP9Bk+Y4it0vccQWaLsNX6H0RpjrPY/SJHbJG22wA=",
+      "removed": "5YmK6Zmk5LqI5a6a"
+    },
+    "expected": {
+      "slot": "73cc7eac30ce44cc4a39d16b299f6715",
+      "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+      "autoRoom": "tce-b1ad62623118b405c1f01611",
+      "slots": {
+        "73cc7eac30ce44cc4a39d16b299f6715": {
+          "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+          "seq": 2,
+          "parent": "194e7c5b80f14168b603a0f432a2dfc09962292cf009fffeae3147f2d116cb8e",
+          "schema": "fixture/notes/1",
+          "comp": "gzip",
+          "plaintextSha256": "15c3ceca58389220a285b1d5deb756b1e8f6e7614b435f3f53339ed9d0121a26"
+        },
+        "85d3159e29d5be02d4ad49f534870dba": {
+          "writer": "UIJ8OpcOX7AcprL0-PXMknG4vX2NIi2g37dEngRCA_c",
+          "partId": "file-a.0",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "87ca15c1d02efac38e1201c86759a192843c38d22f6ca140bc3363d2525eda7f"
+        },
+        "1a6ee02292c33c06ec7efcdb9e906513": {
+          "writer": "V8N3XFnGxL6nrnqAd6Fw0-njc8IwiBQcbt0KnBTF2D4",
+          "partId": "file-a.1",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "3f9f6398cc0f5e7293b7a616e11bcd7d2a24df07d44fb011c392ac1986df829a"
+        },
+        "ef747e7514bd78d1e81e49b33d8d378c": {
+          "writer": "4nXXbpS-iazVbqczupNbyw5HKLKgWaqkhrFotquk-VA",
+          "partId": "file-a.2",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "2acc58957d6092a631d6e782f0e479492830d0bbdf33d9e3a0417ad75e95c40e"
+        },
+        "95d2ce6e756ac573823e7ee734461e34": {
+          "writer": "8-WU6ZoPiK7wi8r3Q9n5B4xyCybXMSMy_D2jlUBdv2Q",
+          "partId": "removed",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "e7dabdea084757c66b9ef39f3f206d075bca01e18e476036f3c9a7681e50a4f7"
+        }
+      },
+      "body": {
+        "files": [
+          {
+            "id": "file-a.0",
+            "size": 96
+          },
+          {
+            "id": "file-a.1",
+            "size": 96
+          },
+          {
+            "id": "file-a.2",
+            "size": 65
+          }
+        ],
+        "records": {
+          "diary": {
+            "at": 1,
+            "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+          },
+          "note": {
+            "at": 2,
+            "value": "二日目 ✨"
+          }
+        }
+      },
+      "chunks": [
+        "file-a.0",
+        "file-a.1",
+        "file-a.2"
+      ],
+      "fileSha256": "73ea4e762e2440c42864b5db632d756001f14f43641692c8b142d912b6e6dc95"
+    }
+  },
+  "scope": {
+    "provider": {
+      "heads": {
+        "c2ae6e4b90500c34048e725e69fcee90": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "c2ae6e4b90500c34048e725e69fcee90",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-dd1630b4681d0628ae71a4021f76eac9ba5b8181d9110ade415622d2349b3dfc",
+          "size": 172,
+          "sha256": "dd1630b4681d0628ae71a4021f76eac9ba5b8181d9110ade415622d2349b3dfc",
+          "comp": "gzip",
+          "schema": "fixture/notes/1",
+          "writer": "Htl221hgMmO6B0atK_3uHfoCEriBgbeSMJf5q3z3sMo",
+          "at": 1797552000000,
+          "sig": "kv7h__LZ3xd99ng5AUZ6dSY5MzOPD123HvHtQN-gX_zRQxEBV8604m7k1cbcuQx-avH3pDPUj4KTnv4SEJkkDQ"
+        }
+      },
+      "tombstones": {},
+      "blobs": {
+        "cid-dd1630b4681d0628ae71a4021f76eac9ba5b8181d9110ade415622d2349b3dfc": "xdt0XXhFDb4JoK+ngzz1wfRHwwLVDwvKv3TmAO0SQeXW74ZO6Rld5sFHsvJViAm/tk5t+1/bjFCFMFPsp52jRm3AuQ+byFy7U44w1fWFWW36FsIcuE7VUFBUl1rFJp4wpCQew5BQ531+Sx8xSlA+Yvmhf966pNNn07b6ubZTMKmPem03oHLyGAQX9SXGynN4XNMCxm1dMiK76eZ/XIs6ogo1+wDsTH4LrRuxew=="
+      }
+    },
+    "storage": {
+      "tc-vault:scope:fixture-app:c24e4d03ad132202b94dd373cc31d7b0:v1": "{\"v\":1,\"enabled\":true,\"lastSeq\":1,\"lastHash\":\"23eb8972ee4e8d34f6535798955a1633a3a57da60fe455f2471fe822bd674d65\",\"dirty\":false,\"savedAt\":1797552000000,\"restoredAt\":0,\"parts\":{},\"omitted\":[],\"scope\":\"c2ae6e4b90500c34048e725e69fcee90\\nfixture-room\",\"editVersion\":2,\"editToken\":\"a6421860-e379-47e8-875d-057747fb615e\",\"cfg\":{\"mode\":\"custom\",\"room\":\"fixture-room\",\"rev\":1,\"by\":\"fixture-node\"},\"sharedConfig\":true,\"boundedClock\":true,\"providerSeen\":true}"
+    },
+    "box": {
+      "records": {
+        "note": {
+          "at": 1,
+          "value": "共有のメモ"
+        },
+        "diary": {
+          "at": 1,
+          "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+        }
+      },
+      "files": []
+    },
+    "parts": {},
+    "expected": {
+      "slot": "c2ae6e4b90500c34048e725e69fcee90",
+      "writer": "Htl221hgMmO6B0atK_3uHfoCEriBgbeSMJf5q3z3sMo",
+      "autoRoom": "tce-a907a26ab36ba17829bca633",
+      "slots": {
+        "c2ae6e4b90500c34048e725e69fcee90": {
+          "writer": "Htl221hgMmO6B0atK_3uHfoCEriBgbeSMJf5q3z3sMo",
+          "seq": 1,
+          "parent": null,
+          "schema": "fixture/notes/1",
+          "comp": "gzip",
+          "plaintextSha256": "b4420ba0af05bcfcdadf813c6f8bab0f74183634d8dd92a547e3e1e71ecd64fc"
+        }
+      },
+      "body": {
+        "files": [],
+        "records": {
+          "diary": {
+            "at": 1,
+            "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+          },
+          "note": {
+            "at": 1,
+            "value": "共有のメモ"
+          }
+        }
+      }
+    }
+  },
+  "interrupted": {
+    "provider": {
+      "heads": {
+        "85d3159e29d5be02d4ad49f534870dba": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "85d3159e29d5be02d4ad49f534870dba",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-cdab00a3bca401a2881bf0e2ff12353b13df0dabe5afa912fad33fceef6915b4",
+          "size": 124,
+          "sha256": "cdab00a3bca401a2881bf0e2ff12353b13df0dabe5afa912fad33fceef6915b4",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "UIJ8OpcOX7AcprL0-PXMknG4vX2NIi2g37dEngRCA_c",
+          "at": 1797552000000,
+          "sig": "euPPKaSApex-VvVs8pfEupP6qhF6HoVjmU3qDvYvGx3GNpq2nzvJBcvumNTCSOOBGXZOUGhsDeMr7zOUOamuDQ"
+        },
+        "1a6ee02292c33c06ec7efcdb9e906513": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "1a6ee02292c33c06ec7efcdb9e906513",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-572d5302a4758434f950079a800363d6fc639863bd438b232aa00727eebd27e7",
+          "size": 124,
+          "sha256": "572d5302a4758434f950079a800363d6fc639863bd438b232aa00727eebd27e7",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "V8N3XFnGxL6nrnqAd6Fw0-njc8IwiBQcbt0KnBTF2D4",
+          "at": 1797552000000,
+          "sig": "aVuJVVFJW_KMtk38Nv5AGerDIcbb0fVeRKZjNr-g2b0zEm_xcM_1vPHOAg-HrZYY86sPhf2HToKI6mUrQf0gDg"
+        },
+        "ef747e7514bd78d1e81e49b33d8d378c": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "ef747e7514bd78d1e81e49b33d8d378c",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-9d977b5d42f3fa813a4436ca29a64be201d27901404dc6f81e310a4772e4883c",
+          "size": 93,
+          "sha256": "9d977b5d42f3fa813a4436ca29a64be201d27901404dc6f81e310a4772e4883c",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "4nXXbpS-iazVbqczupNbyw5HKLKgWaqkhrFotquk-VA",
+          "at": 1797552000000,
+          "sig": "17G4BZw3t4_P250sigJTwj2zZnVW1d7-wjMitE6f1yK01uwJNHYRq1OVPD1JKMACjJI1dwTUk1n1pLMPHvHODQ"
+        },
+        "95d2ce6e756ac573823e7ee734461e34": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "95d2ce6e756ac573823e7ee734461e34",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-420684b471f6969db341d5b72d40a6331d466bec79896ce711736ac823f7a53d",
+          "size": 40,
+          "sha256": "420684b471f6969db341d5b72d40a6331d466bec79896ce711736ac823f7a53d",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "8-WU6ZoPiK7wi8r3Q9n5B4xyCybXMSMy_D2jlUBdv2Q",
+          "at": 1797552000000,
+          "sig": "WcwKHT93QZoEf4vopqpLmjJ-B-YyJOKYDreVJ_BqJEjRRry-CTQgIoSB3h0cmMN-458afTamkyXAz33Z_AiVBQ"
+        },
+        "73cc7eac30ce44cc4a39d16b299f6715": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "73cc7eac30ce44cc4a39d16b299f6715",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-aab68e342de82cad0a9450a214525bc646151d77b32cfe713d5a7facafba64be",
+          "size": 213,
+          "sha256": "aab68e342de82cad0a9450a214525bc646151d77b32cfe713d5a7facafba64be",
+          "comp": "gzip",
+          "schema": "fixture/notes/1",
+          "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+          "at": 1797552000000,
+          "sig": "siUMetbtvqB7zwb4t8dG6tQDqAQtGaB0fR4yA-imP8_rUkDYLIWcFpog_gTtI67tL1mxG-s_MMDkqTvog86oAA"
+        },
+        "62802603aaab0e96857f2a697e556618": {
+          "v": 1,
+          "type": "tc-escrow-head",
+          "slot": "62802603aaab0e96857f2a697e556618",
+          "seq": 1,
+          "parent": null,
+          "cid": "cid-608f0dece88096655b7f5bae374d6f0ef569f88813576734f38fa40c35f00cbb",
+          "size": 55,
+          "sha256": "608f0dece88096655b7f5bae374d6f0ef569f88813576734f38fa40c35f00cbb",
+          "comp": "none",
+          "schema": "tc-vault/part/1",
+          "writer": "ORLJQKElB7Tllo4V8XVSY3TVgmwrWh_7kWK0VYD1ltY",
+          "at": 1797552000000,
+          "sig": "YX47DRaQ6Bbj4qB5Q7h0tVtLqZyJKyjOBFRGtEP6FImgZpRZ1AFBekeizy09IEEN0o6NvJSAfVUT6TdZOUe1Bg"
+        }
+      },
+      "tombstones": {},
+      "blobs": {
+        "cid-cdab00a3bca401a2881bf0e2ff12353b13df0dabe5afa912fad33fceef6915b4": "WFuG9jcdtbyPOAPJe95mSl3IgpS7wYQE0B69T0sf2c+M9ZmOFNgyjwu+MIPYfat0+W4CK8XLtvzix27UVp7UjBJEn0YTI50KvxCUA8U5K3xnBHOIsm5DBuTdynC1Voqm7c/pig7moLVSGnByQ7sri4b2aSJM6zCY8O41Pw==",
+        "cid-572d5302a4758434f950079a800363d6fc639863bd438b232aa00727eebd27e7": "PH9Bw1nPsrTkFKmgHorGwLWpOvPx3PYmbLy4/g6ru0IDCuTohTjzpKP400vnyZhrOifjgeBGcAOAbXMi6pg/WoejLppwn1+0dUgl5NnMmiO5dT/0R3jlH0HoecIqsKTPi6G42eD/m5GWJh8yHDmyCjg2PeulIPvyAx6eFg==",
+        "cid-9d977b5d42f3fa813a4436ca29a64be201d27901404dc6f81e310a4772e4883c": "kKw8GnKAML8xecFap0lNy7PcFtBtFx/4Yf5zK2k4D2tuHB/50Gis3g6cVg3CO+nLBh+MTACCOdIwljbFeCy4gCb3jcer1DKkqSOc13EiMFEge6nXpgrtMkjmZGNE",
+        "cid-420684b471f6969db341d5b72d40a6331d466bec79896ce711736ac823f7a53d": "LYnBwrWfeCIM0ga/Mhb4hsnYpT/DeBqYGc851nucWkmIH9x3makQrA==",
+        "cid-aab68e342de82cad0a9450a214525bc646151d77b32cfe713d5a7facafba64be": "6psAU9GeKVuk5YRt1EmczWf5v/nMaUW3354snDi9FYxXW+id6rM+8U/IxcXe3rcTvQrHWG58rtY8YxjQN8R6ftPLv6UVv+jer+Af+KVD9+ApZ5xUYAzeHnXxNnERyc8SBH25HflJJYJ7deHT9ICh6pTKejxdykIDAYY9D0XwflIpDWnsqR0F8yKxuYYbRptrRtt1mBrkKxyRRcLP7YU014CN/3GdUI27pqTfwqEiEdQ1GaC15Y/VvJUgSDoWXYXeaBC566Ci5WTCbbY72Xjhf+k6b1o1",
+        "cid-608f0dece88096655b7f5bae374d6f0ef569f88813576734f38fa40c35f00cbb": "GOdsOrr7a/zvzh9gawWEUvQ+dgkO+sGPMyEYTYkMgk5PegDYpR1wdMz4VzOCRhDb3XNmgC9aTA==",
+        "cid-d11e2ebdc25e0d92687697e95ed9245c65e8bf79f31a9aef73f2a8bb96b60489": "L3Ee1KhygCoJrAfhtwMlaG8N2CrKEX+7ZkEWC2Zs1KfZumLTgbyYmeAB5rVKJoEigy550KLebAg85t3S5iJZAMFhCbpS3c3WB/7D34wSUlzrClilbE6RP0RMNRv5Vjx9raL5ZzQQ8bPco/RNt8XtOpnmhTkZzJ1FRLuKUH+TpNBzJd7ZE378lf/R51c5k8mZhNlEEr9AR70LPv1pzhjlSsc7ELAyYU2IMOQ/iPCVlZcdYyG2SqoifZxZvCwq6d8SBvQZzKREJfEC7Hy0R+L1UqRPU0ngZkq86Q4hdLeVifNcX4W92lsKtfZEe4/t8qF/"
+      }
+    },
+    "storage": {
+      "tc-vault:settings-v1": "{\"v\":1,\"code\":\"tcv1-dummytestcodenotasecretaaa\",\"mode\":\"custom\",\"room\":\"fixture-room\",\"rev\":1}",
+      "tc-vault:app:fixture-app:v1": "{\"v\":1,\"enabled\":true,\"lastSeq\":1,\"lastHash\":\"403d700bf1928711acd02eb666a6cea43b56a9453f36f2cde8a0b511b2cb374c\",\"dirty\":true,\"savedAt\":1797552000000,\"restoredAt\":0,\"parts\":{\"file-a.0\":{\"seq\":1,\"hash\":\"87ca15c1d02efac38e1201c86759a192843c38d22f6ca140bc3363d2525eda7f\",\"headHash\":\"b8faba475ef201851e47168992d1728ef285cafbb0025d68eff3b7a9b4499a4c\"},\"file-a.1\":{\"seq\":1,\"hash\":\"3f9f6398cc0f5e7293b7a616e11bcd7d2a24df07d44fb011c392ac1986df829a\",\"headHash\":\"651ac5dceeb3e780e768b97cfcb528329d4804ffa78ef5c646a184e440b290a8\"},\"file-a.2\":{\"seq\":1,\"hash\":\"2acc58957d6092a631d6e782f0e479492830d0bbdf33d9e3a0417ad75e95c40e\",\"headHash\":\"e56cf91d0c229ec3d01a2c10379ebfb5281307e8f5f2da20c504d344a6892931\"},\"removed\":{\"seq\":1,\"hash\":\"e7dabdea084757c66b9ef39f3f206d075bca01e18e476036f3c9a7681e50a4f7\",\"headHash\":\"71a36807a5feaca2c92e9082aca05389db4072ed26120ed6ca2e630d615094aa\"},\"new-part\":{\"seq\":1,\"hash\":\"d961e974ff786263e623241574ae4046635cdbd0b0b7809742c010a73ff14fc0\",\"headHash\":\"e7b833f0ae1d2aa6ce147471dfcc50e4340c46aadbe580fae66f275f91e4a902\"}},\"omitted\":[],\"scope\":\"73cc7eac30ce44cc4a39d16b299f6715\\nfixture-room\",\"editVersion\":4,\"editToken\":\"1bc4d979-91a0-4a67-bb97-02c33225ee16\",\"partsObservedSeq\":1}"
+    },
+    "box": {
+      "records": {
+        "note": {
+          "at": 2,
+          "value": "未保存の編集"
+        },
+        "diary": {
+          "at": 1,
+          "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+        }
+      },
+      "files": [
+        {
+          "id": "file-a.0",
+          "size": 96
+        },
+        {
+          "id": "file-a.1",
+          "size": 96
+        },
+        {
+          "id": "file-a.2",
+          "size": 65
+        },
+        {
+          "id": "removed",
+          "size": 12
+        },
+        {
+          "id": "new-part",
+          "size": 27
+        }
+      ]
+    },
+    "parts": {
+      "file-a.0": "ACVKb5S53gMoTXKXvOEGK1B1mr/kCS5TeJ3C5wwxVnugxeoPNFl+o8jtEjdcgabL8BU6X4SpzvMYPWKHrNH2G0Bliq/U+R5DaI2y1/whRmuQtdr/JEluk7jdAidMcZa7",
+      "file-a.1": "4AUqT3SZvuMILVJ3nMHmCzBVep/E6Q4zWH2ix+wRNluApcrvFDleg6jN8hc8YYar0PUaP2SJrtP4HUJnjLHW+yBFao+02f4jSG2St9wBJktwlbrfBClOc5i94gcsUXab",
+      "file-a.2": "wOUKL1R5nsPoDTJXfKHG6xA1Wn+kye4TOF2Cp8zxFjtgharP9Bk+Y4it0vccQWaLsNX6H0RpjrPY/SJHbJG22wA=",
+      "removed": "5YmK6Zmk5LqI5a6a",
+      "new-part": "44G+44Gg5pys5L2T44Gr44Gq44GE5re75LuY"
+    },
+    "expected": {
+      "slot": "73cc7eac30ce44cc4a39d16b299f6715",
+      "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+      "autoRoom": "tce-b1ad62623118b405c1f01611",
+      "slots": {
+        "73cc7eac30ce44cc4a39d16b299f6715": {
+          "writer": "cVRz0LEMmOE2dh4WDniZJSpxC38NoRDuNnW9P2deCWc",
+          "seq": 1,
+          "parent": null,
+          "schema": "fixture/notes/1",
+          "comp": "gzip",
+          "plaintextSha256": "d31fab94bb75a2d91b8a030fdd77fb040d49f355e020b87b65af6055c5d6ddbb"
+        },
+        "85d3159e29d5be02d4ad49f534870dba": {
+          "writer": "UIJ8OpcOX7AcprL0-PXMknG4vX2NIi2g37dEngRCA_c",
+          "partId": "file-a.0",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "87ca15c1d02efac38e1201c86759a192843c38d22f6ca140bc3363d2525eda7f"
+        },
+        "1a6ee02292c33c06ec7efcdb9e906513": {
+          "writer": "V8N3XFnGxL6nrnqAd6Fw0-njc8IwiBQcbt0KnBTF2D4",
+          "partId": "file-a.1",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "3f9f6398cc0f5e7293b7a616e11bcd7d2a24df07d44fb011c392ac1986df829a"
+        },
+        "ef747e7514bd78d1e81e49b33d8d378c": {
+          "writer": "4nXXbpS-iazVbqczupNbyw5HKLKgWaqkhrFotquk-VA",
+          "partId": "file-a.2",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "2acc58957d6092a631d6e782f0e479492830d0bbdf33d9e3a0417ad75e95c40e"
+        },
+        "95d2ce6e756ac573823e7ee734461e34": {
+          "writer": "8-WU6ZoPiK7wi8r3Q9n5B4xyCybXMSMy_D2jlUBdv2Q",
+          "partId": "removed",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "e7dabdea084757c66b9ef39f3f206d075bca01e18e476036f3c9a7681e50a4f7"
+        },
+        "62802603aaab0e96857f2a697e556618": {
+          "writer": "ORLJQKElB7Tllo4V8XVSY3TVgmwrWh_7kWK0VYD1ltY",
+          "partId": "new-part",
+          "seq": 1,
+          "parent": null,
+          "schema": "tc-vault/part/1",
+          "comp": "none",
+          "plaintextSha256": "d961e974ff786263e623241574ae4046635cdbd0b0b7809742c010a73ff14fc0"
+        }
+      },
+      "body": {
+        "files": [
+          {
+            "id": "file-a.0",
+            "size": 96
+          },
+          {
+            "id": "file-a.1",
+            "size": 96
+          },
+          {
+            "id": "file-a.2",
+            "size": 65
+          },
+          {
+            "id": "removed",
+            "size": 12
+          }
+        ],
+        "records": {
+          "diary": {
+            "at": 1,
+            "value": "架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café 架空の記録。🌱 café "
+          },
+          "note": {
+            "at": 1,
+            "value": "一日目"
+          }
+        }
+      },
+      "chunks": [
+        "file-a.0",
+        "file-a.1",
+        "file-a.2"
+      ],
+      "fileSha256": "73ea4e762e2440c42864b5db632d756001f14f43641692c8b142d912b6e6dc95"
+    }
+  }
+}
