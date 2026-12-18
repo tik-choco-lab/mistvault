@@ -39,6 +39,16 @@ it('keeps the synchronous controller structurally compatible with the panel inte
   expectTypeOf<VaultController>().toExtend<VaultPanelController>()
 })
 
+it('reports refused settings changes over the existing void RPCs', async () => {
+  const { server, client } = pair()
+  const stop = exposeVaultController({ ...controller().vault, enable: () => false, disable: () => false }, server)
+  const remote = connectVaultController(client)
+  try {
+    await expect(remote.enable()).rejects.toThrow('Vault settings change refused')
+    await expect(remote.disable()).rejects.toThrow('Vault settings change refused')
+  } finally { remote.dispose(); stop() }
+})
+
 it('round-trips calls and views without including a code in routine view messages', async () => {
   const { server, client, messages, listeners } = pair()
   const { vault, update, listeners: subscribers } = controller()

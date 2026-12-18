@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-17T23:59:36.364Z",
+  "date": "2026-12-18T00:41:02.309Z",
   "node": "v24.23.0",
-  "commit": "274a431706c15571fb12044b81c6e50b599d8453",
-  "dirty": true,
+  "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+  "dirty": false,
   "results": [
     {
       "version": "0.2.0",
@@ -16,14 +16,14 @@
       },
       "forward": {
         "ok": true,
-        "ms": 16
+        "ms": 23
       }
     },
     {
       "version": "0.3.0",
       "backward": {
         "ok": true,
-        "ms": 58
+        "ms": 57
       },
       "migration": {
         "ok": true,
@@ -38,7 +38,7 @@
       "version": "0.3.1",
       "backward": {
         "ok": true,
-        "ms": 56
+        "ms": 55
       },
       "migration": {
         "ok": true,
@@ -53,7 +53,7 @@
       "version": "0.4.0",
       "backward": {
         "ok": true,
-        "ms": 57
+        "ms": 54
       },
       "migration": {
         "ok": true,
@@ -61,22 +61,22 @@
       },
       "forward": {
         "ok": true,
-        "ms": 13
+        "ms": 15
       }
     },
     {
       "version": "0.4.1",
       "backward": {
         "ok": true,
-        "ms": 59
+        "ms": 55
       },
       "migration": {
         "ok": true,
-        "ms": 9
+        "ms": 7
       },
       "forward": {
         "ok": true,
-        "ms": 15
+        "ms": 13
       }
     }
   ]

@@ -8,6 +8,10 @@ it('defaults off and tolerates corrupt settings, states and unavailable storage'
   for (const value of ['{', 'null', '{}', '{"v":1,"mode":"bad"}']) {
     storage.setItem(SETTINGS_KEY, value); storage.setItem(appStateKey('a'), value)
     expect(loadSettings(storage)).toEqual(defaultSettings()); expect(loadAppState('a', storage)).toEqual(defaultAppState())
+    saveSettings(defaultSettings(), storage)
+    saveAppState('a', defaultAppState(), storage)
+    expect(loadSettings(storage).rev).toBe(1)
+    expect(JSON.parse(storage.getItem(appStateKey('a'))!)).toEqual(defaultAppState())
   }
   const blocked = { getItem() { throw new Error('Blocked') }, setItem() { throw new Error('Full') } } as unknown as Storage
   expect(() => saveSettings(defaultSettings(), blocked)).not.toThrow()
@@ -29,9 +33,12 @@ it('increments revisions, notifies same-page subscriptions, and re-reads storage
 })
 it('resets every stored app watermark when the code switches, retaining app preference', () => {
   const storage = memoryStorage()
+  const future = '{ "v": "next", "unknown": true }'
+  storage.setItem(appStateKey('other'), future)
   saveAppState('a', { ...defaultAppState(), enabled: false, lastSeq: 4, lastHash: 'a'.repeat(64), parts: { f: { seq: 2, hash: 'b'.repeat(64) } } }, storage)
   saveSettings({ ...defaultSettings(), code: 'tcv1-' + 'a'.repeat(26), mode: 'auto' }, storage)
   expect(loadAppState('a', storage)).toEqual({ ...defaultAppState(), enabled: false })
+  expect(storage.getItem(appStateKey('other'))).toBe(future)
 })
 it('rejects malformed metadata rather than partially trusting it', () => {
   const storage = memoryStorage()

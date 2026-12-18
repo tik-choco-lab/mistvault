@@ -97,6 +97,8 @@ export function exposeVaultController(controller: VaultController, channel: Vaul
       let response: unknown
       try {
         const result = await invoke(controller, method, args)
+        // These two RPCs have void results. Report a refused change through the error channel.
+        if (result === false && (method === 'enable' || method === 'disable')) throw new Error('Vault settings change refused')
         response = { mistvault: tag, type: 'response', id, ok: true, result: result ?? null }
       } catch (error) {
         response = { mistvault: tag, type: 'response', id, ok: false, error: error instanceof Error ? error.message : String(error) }

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   appStateKey, createScopeVault, decryptBlob, deriveAutoRoom, deriveEscrowKeys, derivePartKeys,
-  gunzip, headHash, loadAppState, loadSettings, PART_SCHEMA, SETTINGS_KEY, sha256, signHead, utf8, verifyHead,
+  defaultSettings, gunzip, headHash, loadAppState, loadSettings, PART_SCHEMA, saveSettings, SETTINGS_KEY, sha256, signHead, utf8, verifyHead,
 } from '../index.js'
 import type { EscrowHead, EscrowKeys } from '../index.js'
 import { vector } from '../core/vectors.fixture.js'
 import { scopeStateKey } from '../scopeKey.js'
-import { client, empty } from '../testing/regression-helpers.js'
+import { client, empty, harness } from '../testing/regression-helpers.js'
 import type { MemoryProvider } from '../testing/regression-helpers.js'
 import { decode, device, load, manifest, nextSchema, providerFrom, puts, schema, stored, versions } from './legacy-data.fixture.js'
 
@@ -17,6 +17,32 @@ async function readByCid(p: MemoryProvider, head: EscrowHead, keys: EscrowKeys) 
   const bytes = await decryptBlob(keys.encKey, keys.slot, head.seq, blob)
   return JSON.parse(new TextDecoder().decode(head.comp === 'gzip' ? await gunzip(bytes) : bytes))
 }
+
+it('writes v1 part heads while published and current clients share a vault', async () => {
+  // Every release in versions.json rejects unknown part schemas and would lose
+  // access to the attachment. Changing the write format requires a documented migration.
+  expect(PART_SCHEMA).toBe('tc-vault/part/1')
+  const { fixture: f } = load(versions[0].version)
+  const h = device(f, f.first)
+  const v = h.start(), id = 'new-attachment', bytes = utf8('新しい添付')
+  h.parts.set(id, bytes)
+  h.edit({ ...h.box.data, files: [...h.box.data.files, { id, size: bytes.length }] })
+  await v.saveNow()
+  expect(v.getView().status).toBe('saved')
+  const { slot } = await derivePartKeys(f.app, f.code, id)
+  expect(puts(h.provider)).toContain(slot)
+  expect(h.provider.heads.get(slot)).toMatchObject({ schema: 'tc-vault/part/1', v: 1, comp: 'none' })
+})
+
+it('keeps an app disabled in memory when another controller changes the settings', () => {
+  const h = harness(), key = appStateKey(h.adapter.app), future = '{ "v": 2 }'
+  h.storage.setItem(key, future)
+  const v = h.start()
+  v.setAppEnabled(false)
+  saveSettings({ ...defaultSettings(), mode: 'auto', code: 'tcv1-' + 'a'.repeat(26) }, h.storage)
+  expect(v.getView()).toMatchObject({ appEnabled: false, status: 'off' })
+  expect(h.storage.getItem(key)).toBe(future)
+})
 
 describe.each(versions)('published MistVault $version', pin => {
   const { bytes, fixture: f } = load(pin.version)
@@ -239,13 +265,17 @@ describe.each(versions)('published MistVault $version', pin => {
     expect(h.provider.heads.get(slot)).toEqual(old)
   })
 
-  it('re-saves identical content after discarding future app state v2', async () => {
-    // Known limitation: the unknown local record is replaced by v1 and the session treats itself as dirty.
+  it('preserves future app state v2 while re-saving identical content', async () => {
+    // With no usable watermark the in-memory session still starts dirty.
     const h = device(f, second), key = appStateKey(app)
-    h.storage.setItem(key, JSON.stringify({ ...JSON.parse(second.storage[key]), v: 2 }))
+    const future = JSON.stringify({ ...JSON.parse(second.storage[key]), v: 2, futureField: true }, null, 2)
+    h.storage.setItem(key, future)
     const v = h.start()
     await v.restoreNow()
+    expect(h.storage.getItem(key)).toBe(future)
     await v.saveNow()
+    expect(h.storage.getItem(key)).toBe(future)
+    expect(v.getView()).toMatchObject({ status: 'saved', lastSeq: 3 })
     const next = h.provider.heads.get(slot)!
     expect(next).toMatchObject({ seq: 3, parent: await headHash(old), schema })
     expect(await readByCid(h.provider, next, await keys())).toEqual(second.expected.body)
@@ -262,17 +292,47 @@ describe.each(versions)('published MistVault $version', pin => {
     h.storage.setItem(key, future)
     const v = h.start()
     await v.restoreNow()
-    if (kind === 'settings') {
-      expect(v.getView().status).toBe('off')
-      expect(h.storage.getItem(key)).toBe(future)
-    } else {
-      // Current behavior: startup falls back to defaults and persists v1 over the unknown local record.
-      expect(v.getView().status).toBe('restored')
-      const rewritten = JSON.parse(h.storage.getItem(key)!)
-      expect(rewritten).toMatchObject({ v: 1, lastSeq: 2, lastHash: await headHash(old) })
-      expect(rewritten).not.toHaveProperty('futureField')
-    }
+    expect(v.getView().status).toBe(kind === 'settings' ? 'off' : 'restored')
+    expect(h.storage.getItem(key)).toBe(future)
     expect(puts(h.provider)).toEqual([])
     expect(stored(h.provider)).toEqual(second.provider)
+  })
+
+  it('keeps future settings v2 off without resetting app state or starting a session', async () => {
+    const h = device(f, second)
+    const future = JSON.stringify({ ...JSON.parse(second.storage[SETTINGS_KEY]), v: 2, futureField: true }, null, 2)
+    h.storage.setItem(SETTINGS_KEY, future)
+    const v = h.start()
+    expect(v.configure('custom', room)).toBe(false)
+    expect(v.importCode(code)).toBe(false)
+    expect(v.enable()).toBe(false)
+    expect(v.disable()).toBe(false)
+    saveSettings({ ...defaultSettings(), code, mode: 'auto' }, h.storage)
+    await v.restoreNow()
+    await v.saveNow()
+    expect(v.getView()).toMatchObject({ status: 'off', hasCode: false })
+    expect(h.provider.join).not.toHaveBeenCalled()
+    expect(h.storage.getItem(SETTINGS_KEY)).toBe(future)
+    expect(h.storage.getItem(appStateKey(app))).toBe(second.storage[appStateKey(app)])
+  })
+
+  it('preserves future scope state v2 and keeps the active scope in memory', async () => {
+    const h = device(f, scope), key = scopeStateKey(app, f.roomId)
+    const future = JSON.stringify({ ...JSON.parse(scope.storage[key]), v: 2, futureField: true }, null, 2)
+    h.storage.setItem(key, future)
+    h.box.data = empty()
+    const v = createScopeVault({ app, roomId: f.roomId, nodeId: 'reader', adapter: h.adapter,
+      storage: h.storage, transport: h.provider, now: h.now, defaultConfig: () => ({ mode: 'custom', room }) })
+    try {
+      expect(await v.materializeDefault()).toBe(true)
+      await v.restoreNow()
+      expect(h.box.data).toEqual(scope.expected.body)
+      expect(h.storage.getItem(key)).toBe(future)
+      await v.saveNow()
+      expect(v.getView()).toMatchObject({ status: 'saved', lastSeq: 2, providerSeen: true })
+      expect(h.storage.getItem(key)).toBe(future)
+      const main = await deriveEscrowKeys(app, f.roomId)
+      expect(await readByCid(h.provider, h.provider.heads.get(main.slot)!, main)).toEqual(scope.expected.body)
+    } finally { v.dispose() }
   })
 })

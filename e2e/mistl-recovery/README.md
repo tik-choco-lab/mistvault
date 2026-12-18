@@ -4,7 +4,7 @@
 
 ## 実行
 
-Linux、`bubblewrap`（`bwrap`）、`ss`、Node.js と、MISTL の開発ビルドが必要です。
+Linux、`bubblewrap`（`bwrap`）、`ip`、`ss`、Git、Node.js 24 と、MISTL の開発ビルドが必要です。公開版を使う試験には npm と tar も使います。
 
 ```sh
 npm ci && npm run build
@@ -15,11 +15,12 @@ node e2e/mistl-recovery/run.mjs --mistl ../mistl/target/debug/mistl --scenario f
 | --- | --- |
 | `--mistl` | MISTL の開発ビルド。環境変数 `MISTL_BIN` でも指定できる。リリース版は拒否する |
 | `--scenario` | 実行する試験。カンマ区切り。省略するとすべて |
+| `--legacy` | `legacy-write` と `legacy-read` で使う公開版。繰り返し指定とカンマ区切りを併用できる。省略すると [versions.json](../../scripts/legacy-data/versions.json) の `versions` 全件 |
 | `--json` | 結果を書き出すファイル |
 | `--trace` | `strace` で接続先と送信先をすべて記録する |
 | `--keep` | データ領域とログを残す |
 
-`--trace` には `strace` も必要です。すべてを順に実行すると 45 分ほどかかります。試験ごとに別のプロセスで同時に実行できます。
+`--trace` には `strace` も必要です。試験ごとに別のプロセスで同時に実行できます。公開版の試験は、版と試験の組み合わせごとに提供者を起動し直し、複製が始まるまで約 1 分待ちます。
 
 結果は 2 種類に分かれます。
 
@@ -30,6 +31,8 @@ node e2e/mistl-recovery/run.mjs --mistl ../mistl/target/debug/mistl --scenario f
 
 | 名前 | 内容 |
 | --- | --- |
+| `legacy-write` | 公開版で保存し、新しい開発版の端末で復元する。その端末で本体を編集して添付を追加し、保存後に別の新しい公開版の端末で復元する |
+| `legacy-read` | 開発版で保存し、新しい公開版の端末で復元する |
 | `failover` | 3 台に複製したあと、提供者を 1 台ずつ停止し、残りから復元する |
 | `interrupt` | 添付または本体の保存中に、提供者か書き込み側を停止する |
 | `churn` | 予備を含む 4 台で、複数の離脱、再複製、全停止、再起動、古い提供者の再参加を続ける |
@@ -41,6 +44,24 @@ node e2e/mistl-recovery/run.mjs --mistl ../mistl/target/debug/mistl --scenario f
 | `corrupt` | 停止中に保存ファイルを切り詰めるか書き換え、その提供者だけで起動する |
 
 復元は毎回、データを持ったことのない新しい端末で行います。復元した内容の SHA-256 を保存時の値と比べます。複製の数は状態表示に頼らず、各提供者のディスクにあるファイルのハッシュを計算して数えます。
+
+## 公開版との相互読み込み
+
+```sh
+# 全版で両方向を調べ、公開前の検査に使う結果を残す
+node e2e/mistl-recovery/run.mjs --mistl "$MISTL_BIN" \
+  --scenario legacy-write,legacy-read --json "$TMPDIR/mistl.json"
+
+# 版を絞って再現する
+node e2e/mistl-recovery/run.mjs --mistl "$MISTL_BIN" \
+  --scenario legacy-write --legacy 0.2.0,0.3.1 --legacy 0.4.1
+```
+
+隔離を始める前に、指定した版を `npm pack --ignore-scripts` で取得します。固定した SHA-512 と照合して展開し、隔離したプロセスで公開版の `dist/index.js` を読み込みます。ほかの試験だけを指定したときは取得しません。
+
+各保存で本体とすべての添付が 3 台のディスクにそろうのを待ち、保存した端末を停止します。新しい端末には同じ保管庫のコードと接続先だけを設定します。本体、添付ごとのバイト列、3 分割したファイルを元の順につないだバイト列の SHA-256 を照合します。開発版が送る添付のヘッドはすべて `schema: tc-vault/part/1`、`v: 1` であることも確かめます。内容や形式の違い、複製の不足は `failure` になります。
+
+JSON の `scenarios` には、`legacy-write@0.2.0` と `legacy-read@0.2.0` のように試験と版を分けて記録します。各結果には公開版の `version`、`gitHead`、`integrity`、tarball の SHA-1、開発版の `commit` と作業ツリーの変更の有無（`dirty`）、`mistl --version` の出力、所要時間（ミリ秒）と成否が入ります。[公開前の検査](../../docs/legacy-data.md#公開前の検査) には全版の両方向を含む 1 件の結果が必要です。
 
 ## 隔離
 
@@ -58,9 +79,17 @@ node e2e/mistl-recovery/run.mjs --mistl ../mistl/target/debug/mistl --scenario f
 - 離脱とみなすまでの時間 `dead_after_secs` は、最短の 60 秒にしている。既定値は 86400 秒なので、実際の再複製は 24 時間以上あとになる。
 - すべて 1 台のマシンで動かすため、遅い回線、NAT、ディスク故障、電源断は確かめられない。
 
+## 結果：公開版との相互読み込み（2026-12-18）
+
+MISTL 0.1.0 の開発ビルド（build `45dbce3017d8`）、Node.js v24.23.0 で、`legacy-write` と `legacy-read` を 5 版（0.2.0〜0.4.1）ずつ、計 10 件順に実行しました。開発版は `2673a01` に未コミットの変更を加えた状態です（`dirty: true`）。結果は [mistl-legacy.json](../../docs/legacy-data/mistl-legacy.json) にあります。
+
+- 10 件とも `failure` はなく、自分のマシン以外への通信もなかった。本体、添付、3 分割したファイルの SHA-256 はすべて一致し、開発版が書いた添付はすべて `tc-vault/part/1`、`v: 1` だった。
+- 1 件あたり 64〜91 秒。大半は提供者の起動から複製が始まるまでの待ち時間。
+- 8 件で、起動直後の最初の保存が提供者の `busy`（要求の待ち時間 35 秒の超過）で失敗し、保存し直して成功した。`limit` として記録している。同じ MISTL ビルドで `failover` は 1 回目の保存から成功した。
+
 ## 結果（2026-12-16）
 
-MISTL 0.1.0 の開発ビルド（`30f0b185584b`）と MistVault 0.4.1 で、全試験を同時に 2 回ずつ実行しました。どちらも `failure` はなく、自分のマシン以外への通信もありませんでした。
+MISTL 0.1.0 の開発ビルド（`30f0b185584b`）と MistVault 0.4.1 で、当時の 9 試験を同時に 2 回ずつ実行しました。どちらも `failure` はなく、自分のマシン以外への通信もありませんでした。公開版との相互読み込みはこの結果に含みません。
 
 - 3 台に複製したあとは、1 台だけ残っていても同じハッシュの内容を復元できた。時間は多くが 1 秒未満で、残った提供者を見つけるのに約 25 秒かかることがあった。
 - 予備が 1 台あれば、離脱から 71〜86 秒後に 3 台目の複製ができた。このうち 60 秒は `dead_after_secs` の待ち時間。

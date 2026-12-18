@@ -1,7 +1,10 @@
 import type { EscrowTransport } from './core/client.js'
 import { generateVaultCode, parseVaultCode } from './code.js'
-import { browserStorage, defaultAppState, loadAppState, loadSettings, saveAppState, saveSettings, subscribeSettings, validVaultRoom } from './settings.js'
+import { appStateKey, browserStorage, defaultAppState, loadAppState, loadSettings, saveAppState, saveSettings,
+  SETTINGS_KEY, subscribeSettings, validVaultRoom } from './settings.js'
 import type { VaultMode, VaultSettings } from './settings.js'
+import { parseAppState } from './appState.js'
+import { isForeign, read } from './stored.js'
 import type { VaultParts } from './parts.js'
 import { createVaultSession } from './session.js'
 
@@ -66,33 +69,42 @@ export function createVault<S>(o: VaultOptions<S>): VaultController {
   }
   function readSettings() {
     if (disposed || writing || core.writing) return
-    const next = loadSettings(storage), shared = loadAppState(app, storage), old = settings
-    const codeChanged = next.code !== old.code, enableChanged = shared.enabled !== core.state.enabled
-    if (codeChanged || enableChanged || next.mode !== old.mode || next.room !== old.room) start(next, shared.enabled)
-    else { settings = next; core.sharedStateChanged(shared) }
+    const next = loadSettings(storage), raw = read(appStateKey(app), storage)
+    const shared = isForeign(raw) ? undefined : parseAppState(raw)
+    const enabled = shared?.enabled ?? core.state.enabled
+    if (next.code !== settings.code || enabled !== core.state.enabled || next.mode !== settings.mode || next.room !== settings.room) {
+      start(next, enabled)
+    } else {
+      settings = next
+      if (shared) core.sharedStateChanged(shared)
+    }
   }
-  function applySettings(next: VaultSettings) {
+  function applySettings(next: VaultSettings): boolean {
     writing = true
-    try { saveSettings(next, storage) } finally { writing = false }
+    try {
+      // Successful saves always advance the revision. A foreign record leaves it at zero.
+      if (saveSettings(next, storage).rev === 0) return false
+    } finally { writing = false }
     start(next, core.state.enabled)
+    return true
   }
   function configure(mode: VaultMode, room = ''): boolean {
     if (disposed || !['auto', 'custom', 'off'].includes(mode) || mode === 'custom' && !validVaultRoom(room)) return false
-    applySettings({ ...settings, mode, room: mode === 'custom' ? room : '',
+    return applySettings({ ...settings, mode, room: mode === 'custom' ? room : '',
       code: settings.code || (mode !== 'off' ? generateVaultCode() : '') })
-    return true
   }
   const offSettings = subscribeSettings(readSettings, storage, globalThis.window, app)
   core.start(settings)
   return {
     getView: core.getView, subscribe: core.subscribe,
-    enable: () => { configure('auto') }, disable: () => { configure('off') }, configure,
+    enable: () => { if (!configure('auto')) return false },
+    disable: () => { if (!configure('off')) return false }, configure,
     setAppEnabled(on) { if (!disposed) { core.state.enabled = on; core.persist(); core.start(settings) } },
     importCode(input) {
       const code = parseVaultCode(input)
       if (!code || disposed) return false
-      if (code !== settings.code) applySettings({ ...settings, code })
-      return true
+      if (code === settings.code) return !isForeign(read(SETTINGS_KEY, storage))
+      return applySettings({ ...settings, code })
     },
     revealCode: () => settings.code || null,
     saveNow: core.saveNow, restoreNow: core.restoreNow,

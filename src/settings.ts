@@ -4,7 +4,7 @@ export { defaultAppState } from './appState.js'
 export type { VaultAppState, PartState } from './appState.js'
 import type { VaultAppState } from './appState.js'
 import { defaultAppState, parseAppState } from './appState.js'
-import { read, write, notifyStored, subscribeStored } from './stored.js'
+import { isForeign, read, write, notifyStored, subscribeStored } from './stored.js'
 
 export type VaultMode = 'auto' | 'custom' | 'off'
 export interface VaultSettings { v: 1; code: string; mode: VaultMode; room: string; rev: number }
@@ -14,7 +14,9 @@ export const validVaultRoom = (room: string): boolean => /^[A-Za-z0-9_./:-]{1,96
 export const defaultSettings = (): VaultSettings => ({ v: 1, code: '', mode: 'off', room: '', rev: 0 })
 export function browserStorage(): Storage | undefined { try { return globalThis.localStorage } catch { return undefined } }
 export function loadSettings(storage = browserStorage()): VaultSettings {
-  const v = read(SETTINGS_KEY, storage)
+  return parseSettings(read(SETTINGS_KEY, storage))
+}
+function parseSettings(v: unknown): VaultSettings {
   if (!isRecord(v) || v.v !== 1 || !safeInt(v.rev, 0) ||
     !(v.mode === 'auto' || v.mode === 'custom' || v.mode === 'off') || typeof v.room !== 'string' ||
     (v.mode === 'custom' ? !validVaultRoom(v.room) : v.room !== '') ||
@@ -22,7 +24,10 @@ export function loadSettings(storage = browserStorage()): VaultSettings {
   return { v: 1, code: v.code as string, mode: v.mode, room: v.room, rev: v.rev }
 }
 export function saveSettings(value: VaultSettings, storage = browserStorage()): VaultSettings {
-  const previous = loadSettings(storage)
+  // A rejected settings change must not reset the other apps either.
+  const raw = read(SETTINGS_KEY, storage)
+  if (isForeign(raw)) return defaultSettings()
+  const previous = parseSettings(raw)
   const rev = Math.max(value.rev, previous.rev)
   if (rev >= Number.MAX_SAFE_INTEGER) throw new Error('Vault settings revision exhausted')
   const next = { ...value, rev: rev + 1 }
@@ -38,7 +43,7 @@ export function saveSettings(value: VaultSettings, storage = browserStorage()): 
       }
     } catch { /* Controllers also reset their in-memory state. */ }
   }
-  write(SETTINGS_KEY, next, storage)
+  if (!write(SETTINGS_KEY, next, storage)) return defaultSettings()
   notifyStored(storage, SETTINGS_KEY)
   return next
 }
@@ -46,8 +51,8 @@ export function loadAppState(app: string, storage = browserStorage()): VaultAppS
   return parseAppState(read(appStateKey(app), storage))
 }
 export function saveAppState(app: string, value: VaultAppState, storage = browserStorage()): void {
-  write(appStateKey(app), value, storage)
-  notifyStored(storage, appStateKey(app))
+  const key = appStateKey(app)
+  if (write(key, value, storage)) notifyStored(storage, key)
 }
 export function subscribeSettings(cb: () => void, storage = browserStorage(), target: EventTarget | undefined = globalThis.window,
   app?: string): () => void {

@@ -1,19 +1,14 @@
 // Weekly compatibility exercise. Both ends use built JavaScript.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import * as current from '../../dist/index.js'
-import { app, code, device, json, nextSchema, open, pins, room, schema, withPublished, writeNotes } from './lib.mjs'
+import { app, checkout, code, device, json, nextSchema, open, pins, room, schema, withPublished, writeNotes } from './lib.mjs'
 
 const { values: { out } } = parseArgs({ options: { out: { type: 'string' } } })
 assert(out, 'Specify --out DIR')
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
-const report = {
-  date: new Date().toISOString(), node: process.version, commit: git('rev-parse', 'HEAD'),
-  dirty: Boolean(git('status', '--porcelain')), results: [],
-}
+const report = { date: new Date().toISOString(), node: process.version, ...checkout(), results: [] }
 mkdirSync(out, { recursive: true })
 
 async function read(api, { provider, local, main }, migrate = false) {
@@ -59,7 +54,7 @@ async function measure(run) {
 }
 
 for (const pin of pins.versions) {
-  const row = { version: pin.version }
+  const row = { ...pin }
   report.results.push(row)
   try {
     await withPublished(pin, undefined, async published => {
@@ -69,7 +64,14 @@ for (const pin of pins.versions) {
         await read(current, saved)
       })
       if (saved) row.migration = await measure(() => read(current, saved, true))
-      row.forward = await measure(async () => read(published, await writeNotes(current)))
+      row.forward = await measure(async () => {
+        const written = await writeNotes(current)
+        assert.equal(written.provider.heads.size, written.local.parts.size + 1)
+        for (const [slot, head] of written.provider.heads) {
+          if (slot !== written.main.slot) assert.equal(head.schema, 'tc-vault/part/1')
+        }
+        await read(published, written)
+      })
     })
   } catch (error) {
     console.error(error)
@@ -78,11 +80,13 @@ for (const pin of pins.versions) {
   }
 }
 
+report.ok = report.results.length > 0 && report.results.every(r => !r.error && r.backward?.ok && r.migration?.ok && r.forward?.ok)
+if (!report.ok) process.exitCode = 1
 const cell = result => result ? (result.ok ? '合格' : '失敗') + ' (' + result.ms + ' ms)' : '未実行'
 const matrix = [
   '# 公開版と開発版の相互読み込み',
   '',
-  report.date + '、Node.js ' + report.node + '、HEAD `' + report.commit + '`' + (report.dirty ? '（未コミットの変更あり）' : '（変更なし）'),
+  report.date + '、Node.js ' + report.node + '、commit `' + report.commit + '`、dirty `' + report.dirty + '`、' + (report.ok ? '合格' : '失敗'),
   '',
   '| 公開版 | 公開版で保存 → 開発版で復元 | 開発版で移行 | 開発版で保存 → 公開版で復元 |',
   '| --- | --- | --- | --- |',

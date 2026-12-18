@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to test
+        type: string
+        default: develop
+        required: true
 
 permissions:
   contents: read
@@ -24,7 +30,8 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: node scripts/legacy-data/check.mjs
-      - run: node --test scripts/legacy-data/*.test.mjs
+      - name: Test fixture guard and release gate
+        run: node --test scripts/legacy-data/*.test.mjs
       - run: npx vitest run src/regressions/legacy-data.test.ts
 
   cross-version:
@@ -32,17 +39,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Resolve the candidate commit
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref || 'develop' }}
+        run: |
+          ref=$(jq -rn --arg ref "$REF" '$ref | @uri')
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "Testing $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
+          ref: ${{ steps.candidate.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - run: npm ci && npm run build
       - run: node scripts/legacy-data/cross.mjs --out "$RUNNER_TEMP/legacy-data"
+      - run: node scripts/legacy-data/gate.mjs --sha "${{ steps.candidate.outputs.sha }}" --results "$RUNNER_TEMP/legacy-data"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: legacy-data-matrix
+          name: legacy-data-matrix-${{ steps.candidate.outputs.sha }}
           path: ${{ runner.temp }}/legacy-data
           if-no-files-found: error

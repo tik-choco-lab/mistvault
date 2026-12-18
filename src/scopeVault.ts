@@ -7,7 +7,7 @@ import type { VaultMode } from './settings.js'
 import { createVaultSession } from './session.js'
 import type { AcquireTransport } from './session.js'
 import { scopeStateKey } from './scopeKey.js'
-import { read, write, notifyStored, subscribeStored } from './stored.js'
+import { isForeign, read, write, notifyStored, subscribeStored } from './stored.js'
 
 export interface ScopeConfig { mode: VaultMode; room: string; rev: number; by: string }
 type Setting = Pick<ScopeConfig, 'mode' | 'room'>
@@ -85,6 +85,7 @@ export function openScopeVault<S>(o: Omit<ScopeVaultOptions<S>, 'transport'>, ac
   const key = scopeStateKey(app, roomId)
   const load = () => {
     const raw = read(key, storage)
+    if (isForeign(raw)) return { state: defaultAppState(), cfg: undefined, providerSeen: false }
     let cfg: ScopeConfig | undefined
     if (isRecord(raw)) {
       if (raw.sharedConfig !== false) {
@@ -112,8 +113,8 @@ export function openScopeVault<S>(o: Omit<ScopeVaultOptions<S>, 'transport'>, ac
       const latest = load()
       if (latest.cfg?.by && newer(latest.cfg, cfg)) return
       providerSeen ||= latest.providerSeen
-      write(key, { ...state, ...(initialized && { cfg, sharedConfig: !!cfg.by, boundedClock: true }), providerSeen }, storage)
-      notifyStored(storage, key)
+      const next = { ...state, ...(initialized && { cfg, sharedConfig: !!cfg.by, boundedClock: true }), providerSeen }
+      if (write(key, next, storage)) notifyStored(storage, key)
     },
     waitForProvider: () => cfg.mode === 'custom' || providerSeen,
     providerFound() { if (!providerSeen) { providerSeen = true; core.persist() } },

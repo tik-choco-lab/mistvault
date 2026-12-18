@@ -33,6 +33,9 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: node scripts/legacy-data/check.mjs --registry
+      - run: npm run build
+      - run: node scripts/legacy-data/cross.mjs --out "$RUNNER_TEMP/legacy-data"
+      - run: node scripts/legacy-data/gate.mjs --sha "$GITHUB_SHA" --results "$RUNNER_TEMP/legacy-data"
       - id: version
         run: |
           v=$(node -p "require('./package.json').version") name=$(node -p "require('./package.json').name")

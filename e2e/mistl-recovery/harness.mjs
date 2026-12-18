@@ -5,8 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
-import { createVault, deriveEscrowKeys, derivePartKeys, generateVaultCode, saveSettings, defaultSettings } from '../../dist/index.js'
-import { stableStringify } from '../../dist/core/head.js'
+import * as current from '../../dist/index.js'
 
 // Each device stands for a separate machine, so devices must not share this process's Web Locks.
 Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true })
@@ -162,7 +161,8 @@ export class Cluster {
   constructor({ binary, root, audit, providers = 3, replicas = 3, deadAfter = 60 }) {
     Object.assign(this, { binary, root, audit, replicas, deadAfter, size: providers, daemons: [], devices: [], versions: new Map(), heads: new Map(), serial: 0 })
     this.room = 'recovery-e2e-' + randomBytes(8).toString('hex')
-    this.code = generateVaultCode()
+    this.code = current.generateVaultCode()
+    this.providers = []
     mkdirSync(path.join(root, 'home'), { recursive: true })
   }
   temp(name) { const dir = path.join(this.root, 'tmp', name); mkdirSync(dir, { recursive: true }); return dir }
@@ -172,7 +172,7 @@ export class Cluster {
     this.relay = this.add('relay', 'relay'); await this.relay.start()
     this.providers = Array.from({ length: this.size }, (_, i) => this.add(`p${i + 1}`, 'provider'))
     await Promise.all(this.providers.map(daemon => daemon.start()))
-    this.mainSlot = (await deriveEscrowKeys(APP, this.code)).slot
+    this.mainSlot = (await current.deriveEscrowKeys(APP, this.code)).slot
     await this.connected(this.providers)
     log(`providers connected: ${this.providers.map(p => `${p.name}=${p.node}`).join(' ')}`)
     // A provider pulls copies only after 60 seconds of uptime; start from that steady state.
@@ -194,7 +194,7 @@ export class Cluster {
   named(node) { return this.providers.find(p => p.node === node)?.name ?? node }
   live() { return this.providers.filter(p => p.alive) }
   async slotsOf(version) {
-    return [this.mainSlot, ...await Promise.all(version.data.files.map(async f => (await derivePartKeys(APP, this.code, f.id)).slot))]
+    return [this.mainSlot, ...await Promise.all(version.data.files.map(async f => (await current.derivePartKeys(APP, this.code, f.id)).slot))]
   }
   /**
    * Which running providers have an intact blob of each slot on disk, read from the files themselves.
@@ -236,11 +236,11 @@ export class Cluster {
     const row = async p => { const e = (await p.slots()).find(r => r.slot === slot); return e ? `${p.name}:seq${e.seq},${e.state},${e.confirmed}/${e.target}` : `${p.name}:none` }
     return Promise.all(this.live().map(row))
   }
-  device(name) { const device = new Device(this, `${name}-${++this.serial}`); this.devices.push(device); return device }
+  device(name, api) { const device = new Device(this, `${name}-${++this.serial}`, api); this.devices.push(device); return device }
   /** Restores on a device that has never held this data, then compares it with every saved version. */
-  async restoreFresh(label, timeout = 660000) {
+  async restoreFresh(label, timeout = 660000, { device = this.device('reader'), keepOpen = false } = {}) {
     // A new device saves unchanged data again after 8 seconds, so a reader must not write.
-    const device = Object.assign(this.device('reader'), { readOnly: true })
+    device.readOnly = true
     await device.daemon.start()
     const from = performance.now()
     device.open()
@@ -251,7 +251,8 @@ export class Cluster {
     const ms = Math.round(performance.now() - from)
     const state = device.inspect()
     const result = { label, ms, foundProviderMs: device.foundAt ? Math.round(device.foundAt - from) : null, ...state, servedBy: this.named(device.lastHeadFrom), rejoins: device.rejoins, ...(error ? { error } : {}) }
-    await device.close()
+    if (keepOpen) device.readOnly = false
+    else await device.close()
     log(`restore "${label}": ${state.version ? `v${state.version}` : state.empty ? 'nothing adopted' : `v${state.recordsVersion} records, ${state.missing} attachment(s) missing`} in ${ms} ms (provider found after ${result.foundProviderMs} ms) from ${result.servedBy}${error ? ` [${error}]` : ''}`)
     return result
   }
@@ -268,14 +269,15 @@ function memoryStorage() {
 }
 /** An app installation: local data, vault state, and the MISTL process that carries its traffic. */
 export class Device {
-  constructor(cluster, name) {
-    Object.assign(this, { cluster, name, daemon: cluster.add(name, 'device'), storage: memoryStorage(),
+  constructor(cluster, name, api = current) {
+    Object.assign(this, { cluster, name, api, stringify: api.stableStringify ?? current.stableStringify,
+      daemon: cluster.add(name, 'device'), storage: memoryStorage(), partHeads: [],
       data: { records: {}, files: [] }, bytes: new Map(), listeners: new Set(), events: [], waits: new Set(), rejoins: 0 })
-    saveSettings({ ...defaultSettings(), code: cluster.code, mode: 'custom', room: cluster.room }, this.storage)
+    api.saveSettings({ ...api.defaultSettings(), code: cluster.code, mode: 'custom', room: cluster.room }, this.storage)
   }
   open() {
     const device = this
-    this.vault = createVault({ storage: this.storage, transport: this.transport(), poll: { intervalMs: 5000, whenHidden: true }, adapter: {
+    this.vault = this.api.createVault({ storage: this.storage, transport: this.transport(), poll: { intervalMs: 5000, whenHidden: true }, adapter: {
       app: APP, schema: SCHEMA,
       snapshot: () => structuredClone(device.data),
       parse(value) { if (!value || typeof value.records !== 'object' || !Array.isArray(value.files)) throw new Error('invalid data'); return value },
@@ -294,22 +296,30 @@ export class Device {
     return this.vault
   }
   changed() { for (const cb of this.listeners) cb() }
-  /** Fictional data only: random text, optionally with one random attachment. */
-  edit({ text = 64 * 1024, file = 0 } = {}) {
+  /** Fictional data only: random text, an optional attachment and an optional chunked file. */
+  edit({ text = 64 * 1024, file = 0, splitFile = 0 } = {}) {
     const number = this.cluster.versions.size + 1, data = structuredClone(this.data)
     data.records[`added-${number}`] = { at: number, value: `dummy-${number}` }
     data.records.revision = { at: number, value: `dummy-${number}` }
     data.records.body = { at: number, value: randomBytes(text).toString('base64') }
-    if (file) {
-      const bytes = new Uint8Array(randomBytes(file)), id = 'f:' + sha(bytes)
-      this.bytes.set(id, bytes); data.files = [...data.files, { id, size: file }].sort((a, b) => a.id < b.id ? -1 : 1)
+    const add = bytes => {
+      const id = 'f:' + sha(bytes)
+      this.bytes.set(id, bytes); data.files.push({ id, size: bytes.length })
+      return id
     }
+    if (file) add(new Uint8Array(randomBytes(file)))
+    if (splitFile) {
+      const bytes = new Uint8Array(randomBytes(splitFile)), chunks = []
+      for (let i = 0; i < bytes.length; i += MIB) chunks.push(add(bytes.slice(i, i + MIB)))
+      data.records.file = { at: number, value: JSON.stringify({ chunks, hash: sha(bytes) }) }
+    }
+    data.files.sort((a, b) => a.id < b.id ? -1 : 1)
     this.data = data; this.changed()
     return this.register(number)
   }
   /** Makes the current local data a known version, so later restores can be matched to it. */
   register(number = this.cluster.versions.size + 1) {
-    const version = { number, data: structuredClone(this.data), hash: sha(stableStringify(this.data)) }
+    const version = { number, data: structuredClone(this.data), hash: sha(this.stringify(this.data)) }
     this.cluster.versions.set(version.hash, version)
     return version
   }
@@ -329,7 +339,7 @@ export class Device {
     return this.cluster.providers.find(p => p.node === peer)
   }
   inspect() {
-    const hash = sha(stableStringify(this.data)), version = this.cluster.versions.get(hash)
+    const hash = sha(this.stringify(this.data)), version = this.cluster.versions.get(hash)
     const missing = this.data.files.filter(f => !this.bytes.has(f.id)).length
     const damaged = this.data.files.filter(f => this.bytes.has(f.id) && 'f:' + sha(this.bytes.get(f.id)) !== f.id).length
     return { hash, version: version && !missing && !damaged ? version.number : null, recordsVersion: version?.number ?? null,
@@ -377,7 +387,13 @@ export class Device {
     const subscribe = (set, cb) => { set.add(cb); return () => set.delete(cb) }
     const request = async (to, message) => {
       const slot = message.slot ?? message.head?.slot, at = performance.now()
-      if (message.type === 'escrow_put') this.notify('put', slot, to)
+      if (message.type === 'escrow_put') {
+        if (slot !== cluster.mainSlot) {
+          const { v, schema, comp } = message.head
+          this.partHeads.push({ slot, v, schema, comp })
+        }
+        this.notify('put', slot, to)
+      }
       const { id, ...body } = message
       if (message.head) {
         const key = `${slot}/${message.head.seq}`

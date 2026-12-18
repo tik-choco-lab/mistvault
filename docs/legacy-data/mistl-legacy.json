@@ -1,0 +1,1615 @@
+{
+  "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+  "dirty": true,
+  "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+  "mistl_sha256": "e482123019de0325f41d897d8eeb81b28241216fabee7e1978ce5079a6aebeb9",
+  "node": "v24.23.0",
+  "scenarios": {
+    "legacy-write@0.2.0": {
+      "title": "published writer, fresh current editor, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 346,
+          "seq": 1,
+          "acceptedBy": "p1",
+          "hash": "bd248270e4948b8440ad3c29169dad41e4cc34398ffcf1ec559d90226bf09ff8"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "adc501cf19c26e6e86deb3f8e21d2fd1",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "53bab42a95e6a13655bb1a476be6f0fc",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "992ca52ddcdb3473785d7d892dfa01d4",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "f03cea2d4ae5df46dffcfb8c69efdfa7",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 6,
+          "healthyMs": 64,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-adc501cf": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-53bab42a": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-992ca52d": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-f03cea2d": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 953,
+          "foundProviderMs": 820,
+          "hash": "bd248270e4948b8440ad3c29169dad41e4cc34398ffcf1ec559d90226bf09ff8",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p2",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "bd248270e4948b8440ad3c29169dad41e4cc34398ffcf1ec559d90226bf09ff8",
+          "parts": [
+            "09a5e192f1149d2222acd9db2be70bb7ddf238bc3637ff4737130926b553d9bd",
+            "67de986e0068273f053a134fcbc7c006dc65729c741500ac156e7f30bc81ac48",
+            "7bced046a102907df0c65c5ad2a4e613c6fdf9bec990808d5cf1c5c34bdc00d2",
+            "e53f1c8ba1bbb40aaaed87772adfe2cebdcf2f12b7b4d8be5e68520a559aa512"
+          ],
+          "file": "e6af3ba09904564a1798b180f38e88b2513990d48583b8790f35692f04321cd5"
+        },
+        {
+          "step": "save v2",
+          "ms": 216,
+          "seq": 2,
+          "acceptedBy": "p2",
+          "hash": "d4b3dfa4fd33adae78d1eece5d11d271abec9222d32d462392489c163e1fa9a7"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "9244a72055dbaa71ffb590218694f972",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v2 has 3 copies",
+          "copiedMs": 7,
+          "healthyMs": 7,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-adc501cf": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-53bab42a": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-992ca52d": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-9244a720": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-f03cea2d": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v2",
+          "ms": 993,
+          "foundProviderMs": 835,
+          "hash": "d4b3dfa4fd33adae78d1eece5d11d271abec9222d32d462392489c163e1fa9a7",
+          "version": 2,
+          "recordsVersion": 2,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "d4b3dfa4fd33adae78d1eece5d11d271abec9222d32d462392489c163e1fa9a7",
+          "parts": [
+            "09a5e192f1149d2222acd9db2be70bb7ddf238bc3637ff4737130926b553d9bd",
+            "67de986e0068273f053a134fcbc7c006dc65729c741500ac156e7f30bc81ac48",
+            "7bced046a102907df0c65c5ad2a4e613c6fdf9bec990808d5cf1c5c34bdc00d2",
+            "c087c88368b6572c335572cbbca013e4cd4f83f71d50e7567e5d048a3dfaaedb",
+            "e53f1c8ba1bbb40aaaed87772adfe2cebdcf2f12b7b4d8be5e68520a559aa512"
+          ],
+          "file": "e6af3ba09904564a1798b180f38e88b2513990d48583b8790f35692f04321cd5"
+        }
+      ],
+      "failures": [],
+      "limits": [],
+      "scenario": "legacy-write",
+      "version": "0.2.0",
+      "gitHead": "ed423f3b7f3f960bbbf0c11c566c368259d72380",
+      "integrity": "sha512-gyAOUg8wZj64FrexCgBtKlZ7zyv0DCOj/aSO60tXGjHKm4LifTg0Lof2UrSqWTZwEw8/6pbrpugvEGnfZiTRHw==",
+      "tarballSha1": "39403094a57ecb1e45a64544c3a22f15abc095b8",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 65869,
+      "ok": true
+    },
+    "legacy-write@0.3.0": {
+      "title": "published writer, fresh current editor, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 198,
+          "seq": 1,
+          "acceptedBy": "p2",
+          "hash": "3590fd8618cbcaf227c5ca249ee7965d6623456a81a827fcb892c36722ab51f6"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "cacfb3e7d73704b5f18f8561c155a007",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "785478b1ff14690e8f787a6fd1fe146e",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "870c1b142ac13c2448c193bb82400316",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "10d9dc21d0df66c022e7594fb222ec9e",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "785478b1ff14690e8f787a6fd1fe146e",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 6,
+          "healthyMs": 6,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-785478b1": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-cacfb3e7": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-870c1b14": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-10d9dc21": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 387,
+          "foundProviderMs": 232,
+          "hash": "3590fd8618cbcaf227c5ca249ee7965d6623456a81a827fcb892c36722ab51f6",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p2",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "3590fd8618cbcaf227c5ca249ee7965d6623456a81a827fcb892c36722ab51f6",
+          "parts": [
+            "198b6cb42ea7a60e245a0402189f92a7365c2ac35be82214742a101ccfd051e3",
+            "2a80c179b340216b4b4118efa3309be267ab2ab2e9b7f98919ac96d56c505dc0",
+            "bd81078f89f46ccc01e662ae96ff9602d39aa7f213ce21b5a9ef32af5de7f7d1",
+            "dad958e79226d12bfc8a9a89818f7bd0a92f4377129ad583559ebba4348bd89c"
+          ],
+          "file": "809d2e85950cbe9a0cd2fd14624441ec9dbdff33722e58e92d904e3b19da6898"
+        },
+        {
+          "step": "save v2",
+          "ms": 208,
+          "seq": 2,
+          "acceptedBy": "p2",
+          "hash": "37c9421f549ccdf2c30ef6bad3aba57c3ff010efdfb98e8a19a3f3998f53b2b8"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "8d8f1b4962a5f72633e6c06b658e9221",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v2 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 5,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-785478b1": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-cacfb3e7": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-8d8f1b49": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-870c1b14": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-10d9dc21": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v2",
+          "ms": 946,
+          "foundProviderMs": 804,
+          "hash": "37c9421f549ccdf2c30ef6bad3aba57c3ff010efdfb98e8a19a3f3998f53b2b8",
+          "version": 2,
+          "recordsVersion": 2,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "37c9421f549ccdf2c30ef6bad3aba57c3ff010efdfb98e8a19a3f3998f53b2b8",
+          "parts": [
+            "198b6cb42ea7a60e245a0402189f92a7365c2ac35be82214742a101ccfd051e3",
+            "2a80c179b340216b4b4118efa3309be267ab2ab2e9b7f98919ac96d56c505dc0",
+            "3f78649fe9e4f9edaeb510b6c51caa7a6f8f297d8869f003bab0607dbdf5f36a",
+            "bd81078f89f46ccc01e662ae96ff9602d39aa7f213ce21b5a9ef32af5de7f7d1",
+            "dad958e79226d12bfc8a9a89818f7bd0a92f4377129ad583559ebba4348bd89c"
+          ],
+          "file": "809d2e85950cbe9a0cd2fd14624441ec9dbdff33722e58e92d904e3b19da6898"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-write",
+      "version": "0.3.0",
+      "gitHead": "30359d259ce2853981d3d51c7c6c10de6fd25c50",
+      "integrity": "sha512-5499aZ35cyKJ+N3imetpbonEfHsR3J/y1LT9bCzrjFoHhw1Med5l7BYx2L/TBp78kqiOYF06pUzEZG4zCYCn9A==",
+      "tarballSha1": "b36f0947a62e0eacba09543db5b6dbbefc4920ea",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 65209,
+      "ok": true
+    },
+    "legacy-write@0.3.1": {
+      "title": "published writer, fresh current editor, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 206,
+          "seq": 1,
+          "acceptedBy": "p1",
+          "hash": "f3f8a3ce814ded45a26348b6c350f259446fd9f13fc4972cb4ff89cb90cc81a8"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "1f074ad0c3e25a914f5996339fa7d24e",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "0eaac0c598d32434047e3d499b747d81",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "ba9a4eb940f1422b4cd0119812698502",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "725d6cde2f0a1134a9bf1b2381de44f5",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "0eaac0c598d32434047e3d499b747d81",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 61,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-0eaac0c5": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-1f074ad0": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-ba9a4eb9": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-725d6cde": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 1371,
+          "foundProviderMs": 1223,
+          "hash": "f3f8a3ce814ded45a26348b6c350f259446fd9f13fc4972cb4ff89cb90cc81a8",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "f3f8a3ce814ded45a26348b6c350f259446fd9f13fc4972cb4ff89cb90cc81a8",
+          "parts": [
+            "07fa505d64561626351337dbea5aae0ca79f76e0c384d6a288c34b7dc5c82a2f",
+            "9bb59772afead268ddc95817852c13c9893d72da7d3fb28bfe8bdbfa6b2ab528",
+            "c5231c2a2d82ec0f1989caa8b4ae086eff5bdbfc00e02dbf965c877e321c5a65",
+            "e3c9389f61e477f9684740b784463c06a5bb44b611e19fa509a7c48dd17cedb9"
+          ],
+          "file": "25a58d2bb4e993ce996d82435e25d7f1387026cce1001ebec84898518014b73a"
+        },
+        {
+          "step": "save v2",
+          "ms": 197,
+          "seq": 2,
+          "acceptedBy": "p3",
+          "hash": "cfcd4220a824f02692808033bfed96e571f0b138fda1b7e20d6475f4408b36fc"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "9fc1f1e37e2e54936c234c4cc96b8809",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v2 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 5,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-0eaac0c5": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-9fc1f1e3": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-1f074ad0": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-ba9a4eb9": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-725d6cde": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v2",
+          "ms": 544,
+          "foundProviderMs": 403,
+          "hash": "cfcd4220a824f02692808033bfed96e571f0b138fda1b7e20d6475f4408b36fc",
+          "version": 2,
+          "recordsVersion": 2,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p2",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "cfcd4220a824f02692808033bfed96e571f0b138fda1b7e20d6475f4408b36fc",
+          "parts": [
+            "07fa505d64561626351337dbea5aae0ca79f76e0c384d6a288c34b7dc5c82a2f",
+            "3ce5164630f00470e590d782e9376ef520aeb551617701c506c7513862dba708",
+            "9bb59772afead268ddc95817852c13c9893d72da7d3fb28bfe8bdbfa6b2ab528",
+            "c5231c2a2d82ec0f1989caa8b4ae086eff5bdbfc00e02dbf965c877e321c5a65",
+            "e3c9389f61e477f9684740b784463c06a5bb44b611e19fa509a7c48dd17cedb9"
+          ],
+          "file": "25a58d2bb4e993ce996d82435e25d7f1387026cce1001ebec84898518014b73a"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-write",
+      "version": "0.3.1",
+      "gitHead": "d7006d12938ca1af900cee7178c34c72e5aaa9c5",
+      "integrity": "sha512-Vnggbtp5ORp1yZq2tkDV2N4fO6Cxpc9Fub1onODGDTpR00Gj6BGmRvuJ7WbWfYjecUiBKl8m/gL4tHLN9vhW2Q==",
+      "tarballSha1": "8adbb74ca3cc509a935bc5a6ed0efb41c7de062e",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 66240,
+      "ok": true
+    },
+    "legacy-write@0.4.0": {
+      "title": "published writer, fresh current editor, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 232,
+          "seq": 1,
+          "acceptedBy": "p3",
+          "hash": "a8366bc932dcc40e0678d2825eb6f6aca6acfef10c15f247298c249057d4dbf5"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "35b3526c2a58d0b7e0461130a754bb3f",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "90e371fa07345940884a55c7c76fde2d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "a6280b8013c00966843db898ea7142fa",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "89bfce589f869b339e8b370738611fd3",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "90e371fa07345940884a55c7c76fde2d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 60,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-35b3526c": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-90e371fa": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-a6280b80": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-89bfce58": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 996,
+          "foundProviderMs": 822,
+          "hash": "a8366bc932dcc40e0678d2825eb6f6aca6acfef10c15f247298c249057d4dbf5",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "a8366bc932dcc40e0678d2825eb6f6aca6acfef10c15f247298c249057d4dbf5",
+          "parts": [
+            "21533eb1e05250750e0b06ce411e200954bbad8d2b19313d91fa51dabb9ab9f5",
+            "3d9d86b0a1075a775735f8447ec75adb06d92c017c070aed5de2e85e8b678887",
+            "a99a6a4ba1a71ffcdf0ff06cbcacc7f43a0dbb931e58e19b9076da45297311b3",
+            "ec35360aaf5bd6820fd2e0d8299637e8e608df33044ba6d1cdce300b1d62ff0b"
+          ],
+          "file": "b19538a6ef526c87c0c516aa53181f14d3f7f2beebec6627fb5cc8425e6bfa7d"
+        },
+        {
+          "step": "save v2",
+          "ms": 189,
+          "seq": 2,
+          "acceptedBy": "p3",
+          "hash": "1b6af53cb1a276e3c94714dfb8f8158d68f7a9f4d017ee5cf520a1b991d8a823"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "66f8c26a0ec49eb9bd737afe994778bf",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v2 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 5,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-66f8c26a": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-35b3526c": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-90e371fa": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-a6280b80": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-89bfce58": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v2",
+          "ms": 1175,
+          "foundProviderMs": 1009,
+          "hash": "1b6af53cb1a276e3c94714dfb8f8158d68f7a9f4d017ee5cf520a1b991d8a823",
+          "version": 2,
+          "recordsVersion": 2,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p2",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "1b6af53cb1a276e3c94714dfb8f8158d68f7a9f4d017ee5cf520a1b991d8a823",
+          "parts": [
+            "02f8f59cf241f0e3827ae938ae95e7fc414642484675f8f6a62dc35dba3b3969",
+            "21533eb1e05250750e0b06ce411e200954bbad8d2b19313d91fa51dabb9ab9f5",
+            "3d9d86b0a1075a775735f8447ec75adb06d92c017c070aed5de2e85e8b678887",
+            "a99a6a4ba1a71ffcdf0ff06cbcacc7f43a0dbb931e58e19b9076da45297311b3",
+            "ec35360aaf5bd6820fd2e0d8299637e8e608df33044ba6d1cdce300b1d62ff0b"
+          ],
+          "file": "b19538a6ef526c87c0c516aa53181f14d3f7f2beebec6627fb5cc8425e6bfa7d"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-write",
+      "version": "0.4.0",
+      "gitHead": "4c91ca40e3fe77b34752fe93aea10ef909876536",
+      "integrity": "sha512-RY11NDKuuf+uR390If/VXMGoMWbq/HCwioC/rJW6VGlWCqWEp9T8c9XxH5UbkBio85zFuXUiEjPy2AVKqvjVcQ==",
+      "tarballSha1": "956ef05ece64e43e2730ede43055db456b96c178",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 66128,
+      "ok": true
+    },
+    "legacy-write@0.4.1": {
+      "title": "published writer, fresh current editor, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 231,
+          "seq": 1,
+          "acceptedBy": "p3",
+          "hash": "7f386e99855c7785ae62c439263428dee6fa4220106bc50266270ce42893dea8"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "9751f78492ce48edc2b916333c542757",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "86b30ad76983f57f72dc31e6a65ee655",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "8efdf87873a1784a031a2576f826f35d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "ca54ee650e0eecd4705d4576fdfcd52e",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "86b30ad76983f57f72dc31e6a65ee655",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 61,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-9751f784": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-86b30ad7": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-8efdf878": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-ca54ee65": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 1396,
+          "foundProviderMs": 1257,
+          "hash": "7f386e99855c7785ae62c439263428dee6fa4220106bc50266270ce42893dea8",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "7f386e99855c7785ae62c439263428dee6fa4220106bc50266270ce42893dea8",
+          "parts": [
+            "1578cd6ab672e57e1048659bc430fb7ce5c54b7f5cf3705b2f7984eb880afac8",
+            "3960019f21197367205af71750e868d615ce8dc673c1a974f50efcdfdecf7933",
+            "ce1ff8674393c73f7efe185d81b446a1a8b073eb5824f00748d85b8e2cfceb1c",
+            "d061a715053f07b5f0da000407b980868d3b9a471f2bd94d8cdda504b94befd0"
+          ],
+          "file": "d6d10162c3e4ce916a3d1da40fb88eadf51eae52654b5bfc7eda2f37566f0423"
+        },
+        {
+          "step": "save v2",
+          "ms": 206,
+          "seq": 2,
+          "acceptedBy": "p3",
+          "hash": "8cd69c575b834f20da6b4a023c7e0356089ee78525da6d4df391290eece3958e"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "16e21f0e5ff43e0811404c4878b69d88",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v2 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 5,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-9751f784": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-86b30ad7": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-16e21f0e": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-8efdf878": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-ca54ee65": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v2",
+          "ms": 25662,
+          "foundProviderMs": 25524,
+          "hash": "8cd69c575b834f20da6b4a023c7e0356089ee78525da6d4df391290eece3958e",
+          "version": 2,
+          "recordsVersion": 2,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 1
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "8cd69c575b834f20da6b4a023c7e0356089ee78525da6d4df391290eece3958e",
+          "parts": [
+            "1578cd6ab672e57e1048659bc430fb7ce5c54b7f5cf3705b2f7984eb880afac8",
+            "3960019f21197367205af71750e868d615ce8dc673c1a974f50efcdfdecf7933",
+            "bc41e1aba4685ef8df18370f75424588685e96ca9e670423ab713e8f8d68fa4f",
+            "ce1ff8674393c73f7efe185d81b446a1a8b073eb5824f00748d85b8e2cfceb1c",
+            "d061a715053f07b5f0da000407b980868d3b9a471f2bd94d8cdda504b94befd0"
+          ],
+          "file": "d6d10162c3e4ce916a3d1da40fb88eadf51eae52654b5bfc7eda2f37566f0423"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-write",
+      "version": "0.4.1",
+      "gitHead": "cd6731c30a33efa29343cd9ea861e19bd8ca430b",
+      "integrity": "sha512-Kd8YCgBUI+CkNM7n8Z9XeBXUQzyiYKcEoyIu5PnJq3Z+BxiArfjJb73YeXJ/7zIso66EfFQfRR3kKRKzftvi/Q==",
+      "tarballSha1": "933c576889b072ce6a5077c45d3f15b6f7fd8f13",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 90806,
+      "ok": true
+    },
+    "legacy-read@0.2.0": {
+      "title": "current writer, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 220,
+          "seq": 1,
+          "acceptedBy": "p1",
+          "hash": "6b4d52bae3191f3b8ebe11d4e41a867c85aa119a04e0596efa852d46e844c331"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "c2f01eaed8396924a50fd2bb19733d0f",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "876179062159f490606ca8b5cfc98629",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "82f13bf5d378d7c88c8b2993b9954f84",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "f069c2feb19c066bfea3ece79aba1cc8",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "876179062159f490606ca8b5cfc98629",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 4,
+          "healthyMs": 59,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-87617906": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-c2f01eae": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-82f13bf5": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-f069c2fe": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 534,
+          "foundProviderMs": 423,
+          "hash": "6b4d52bae3191f3b8ebe11d4e41a867c85aa119a04e0596efa852d46e844c331",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p1",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "6b4d52bae3191f3b8ebe11d4e41a867c85aa119a04e0596efa852d46e844c331",
+          "parts": [
+            "2466d5222adb45c4a74c1ce0022af988f7f711833e9b9baaa3c47aff52c989a3",
+            "6ece99bc4e18bfbbc84a106fab122e6334190c9860b02d008ec902039e63c1d2",
+            "a632fcf255666615aec4c5e31ac35316cdd88912deacc2ea33523e3c02ab6849",
+            "b469c3187e6a3e35e13d3a1d5201ca66b012feb4c98d361d8c98212e60c15310"
+          ],
+          "file": "e5d27db77904378b3c3b598fee8d1b8697d7468647ea2f05dc3a1ba4278c8c47"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-read",
+      "version": "0.2.0",
+      "gitHead": "ed423f3b7f3f960bbbf0c11c566c368259d72380",
+      "integrity": "sha512-gyAOUg8wZj64FrexCgBtKlZ7zyv0DCOj/aSO60tXGjHKm4LifTg0Lof2UrSqWTZwEw8/6pbrpugvEGnfZiTRHw==",
+      "tarballSha1": "39403094a57ecb1e45a64544c3a22f15abc095b8",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 64123,
+      "ok": true
+    },
+    "legacy-read@0.3.0": {
+      "title": "current writer, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 219,
+          "seq": 1,
+          "acceptedBy": "p3",
+          "hash": "c58dfb97f76ddcde276512b9580adfff079c9b33519d1759c72c4249fb9c73df"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "a6039ad1b35d98fc7c50f5b18bf58b25",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "9740a82a68a33745f2f7991f2c31cf1d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "c122590f6918d70c383aa5d7b8edbd00",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "2d16fedfad455032e1af18d3a6c4b491",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "9740a82a68a33745f2f7991f2c31cf1d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 4,
+          "healthyMs": 60,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-a6039ad1": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-9740a82a": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-c122590f": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-2d16fedf": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 5756,
+          "foundProviderMs": 423,
+          "hash": "c58dfb97f76ddcde276512b9580adfff079c9b33519d1759c72c4249fb9c73df",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p2",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "c58dfb97f76ddcde276512b9580adfff079c9b33519d1759c72c4249fb9c73df",
+          "parts": [
+            "4028fd7118be361feb4dea7eff2bbca7bcfc9a4bccc8046ada4baf74e6c1ed08",
+            "4a51e61de16d6e9a435e75c4d3500b8c97ae1459895f836c2490b4ddef1f67c7",
+            "80775f975a114dc7c265d9384ff641f8fc7ea67a32d1b0ed0d82cb601e803428",
+            "d5a60bfa529a60ddb7f94ddf49f678437677af7ea8af484fcac6edd8c2f6662d"
+          ],
+          "file": "245c99cf09d217362f2da21bce9c57b400ed1ce8b6d931b138426509f3d44c70"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-read",
+      "version": "0.3.0",
+      "gitHead": "30359d259ce2853981d3d51c7c6c10de6fd25c50",
+      "integrity": "sha512-5499aZ35cyKJ+N3imetpbonEfHsR3J/y1LT9bCzrjFoHhw1Med5l7BYx2L/TBp78kqiOYF06pUzEZG4zCYCn9A==",
+      "tarballSha1": "b36f0947a62e0eacba09543db5b6dbbefc4920ea",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 69390,
+      "ok": true
+    },
+    "legacy-read@0.3.1": {
+      "title": "current writer, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 172,
+          "seq": 1,
+          "acceptedBy": "p2",
+          "hash": "ace94861492ca529ca6cbb4fa19c4ca2933cebab7ba96a9cfed7cef506f1e3bf"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "4453ff623185975ad9bfccb12b7fe7f5",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "475c53404294b34ce9a447c0034d80c7",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "c2014b83e2865f42a277e47a542d094b",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "9d76088bf5be822bef29af69ebedf928",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "475c53404294b34ce9a447c0034d80c7",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 62,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-4453ff62": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-475c5340": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-c2014b83": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-9d76088b": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 1370,
+          "foundProviderMs": 1224,
+          "hash": "ace94861492ca529ca6cbb4fa19c4ca2933cebab7ba96a9cfed7cef506f1e3bf",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p3",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "ace94861492ca529ca6cbb4fa19c4ca2933cebab7ba96a9cfed7cef506f1e3bf",
+          "parts": [
+            "0ab03abb3e50c1713c40427e773f63b38656b45d04af429616640d66ddcfc7b8",
+            "31876f60be08fec4ff900f274092193ebddc25f6abc24b2bb5ec3b5dbfaaac85",
+            "98af00975d18324c283a1057bcebc85d4a64effa7a74b89ad347dcbee3c14963",
+            "bd741439e17a536417981c7128f91c8951a47c1035ba183db06b4b051b5731b3"
+          ],
+          "file": "1bfba2a1b8ad75d34301752e6d5ff6cf48fea14878405c53d931a56748530505"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-read",
+      "version": "0.3.1",
+      "gitHead": "d7006d12938ca1af900cee7178c34c72e5aaa9c5",
+      "integrity": "sha512-Vnggbtp5ORp1yZq2tkDV2N4fO6Cxpc9Fub1onODGDTpR00Gj6BGmRvuJ7WbWfYjecUiBKl8m/gL4tHLN9vhW2Q==",
+      "tarballSha1": "8adbb74ca3cc509a935bc5a6ed0efb41c7de062e",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 64960,
+      "ok": true
+    },
+    "legacy-read@0.4.0": {
+      "title": "current writer, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 376,
+          "seq": 1,
+          "acceptedBy": "p3",
+          "hash": "6ba6581a465c8efd7ec1d741ef39abd0dfafe46e66decf1e7a4ef1168d8dce87"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "cc6217b89822dc94f1e31de1610324b8",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "415d95236fc0f1fb2d2672c08b5791e4",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "07c39e70a18b60e397fe233bab01cc12",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "f7b6ceab05b13ff75dd12bb678619f12",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 60,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-cc6217b8": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-415d9523": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-07c39e70": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-f7b6ceab": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 563,
+          "foundProviderMs": 423,
+          "hash": "6ba6581a465c8efd7ec1d741ef39abd0dfafe46e66decf1e7a4ef1168d8dce87",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p1",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "6ba6581a465c8efd7ec1d741ef39abd0dfafe46e66decf1e7a4ef1168d8dce87",
+          "parts": [
+            "1b091fb595f2b4568f1edd4727b345ee6e16358a6d8486e2e659b32d5fc7f098",
+            "3f034b4494b98072ae2ddd0d788e4113fb83669dbf27e2a3df6c40b04b48e51c",
+            "8d944a20fa3d68c382d0f368e3445da2da251a27335198430cbb27c44a194f24",
+            "b7957ce72f5a0870fd51277c1360ba5d113212b8f8073abc1e8988437878e04d"
+          ],
+          "file": "836061b72eca0ebe9e73a9e74f540efb865288f0c9069e2611192b1e1d237e38"
+        }
+      ],
+      "failures": [],
+      "limits": [],
+      "scenario": "legacy-read",
+      "version": "0.4.0",
+      "gitHead": "4c91ca40e3fe77b34752fe93aea10ef909876536",
+      "integrity": "sha512-RY11NDKuuf+uR390If/VXMGoMWbq/HCwioC/rJW6VGlWCqWEp9T8c9XxH5UbkBio85zFuXUiEjPy2AVKqvjVcQ==",
+      "tarballSha1": "956ef05ece64e43e2730ede43055db456b96c178",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 64933,
+      "ok": true
+    },
+    "legacy-read@0.4.1": {
+      "title": "current writer, fresh published reader",
+      "providers": 3,
+      "replicas": 3,
+      "deadAfterSecs": 60,
+      "steps": [
+        {
+          "step": "save v1",
+          "ms": 229,
+          "seq": 1,
+          "acceptedBy": "p1",
+          "hash": "65e331c4c360ed591876ff1ff05d037cbf57320e79fb59cee8e430c3abdbfb9c"
+        },
+        {
+          "step": "part writes",
+          "heads": [
+            {
+              "slot": "917ccab7f1d4758229ab2ee848eca02d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "26f9bb6d846ad96506276580ed0ccf90",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "5da8bc9b10deca137c42517d83c4787d",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "d5f0ac2afc23b516785df9de128fc712",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            },
+            {
+              "slot": "26f9bb6d846ad96506276580ed0ccf90",
+              "v": 1,
+              "schema": "tc-vault/part/1",
+              "comp": "none"
+            }
+          ]
+        },
+        {
+          "step": "v1 has 3 copies",
+          "copiedMs": 5,
+          "healthyMs": 60,
+          "holders": {
+            "main": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-917ccab7": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-26f9bb6d": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-5da8bc9b": [
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "part-d5f0ac2a": [
+              "p1",
+              "p2",
+              "p3"
+            ]
+          }
+        },
+        {
+          "step": "restore",
+          "label": "fresh reader of v1",
+          "ms": 563,
+          "foundProviderMs": 425,
+          "hash": "65e331c4c360ed591876ff1ff05d037cbf57320e79fb59cee8e430c3abdbfb9c",
+          "version": 1,
+          "recordsVersion": 1,
+          "empty": false,
+          "missing": 0,
+          "damaged": 0,
+          "servedBy": "p2",
+          "rejoins": 0
+        },
+        {
+          "step": "verified SHA-256",
+          "body": "65e331c4c360ed591876ff1ff05d037cbf57320e79fb59cee8e430c3abdbfb9c",
+          "parts": [
+            "05eaa6fdf94c32302daa64421981ecab57f87d04066b1d4af0fc69d73e1c2f34",
+            "0a7150504b2544e801a685abb7f5300c16c9809ed886da3cde2272e143bd6893",
+            "c71f8591969812487da5cb05c6a8742863120ef1521e5feca2f7eb037d8420e9",
+            "d568e0ddb21d29f16c93718503bf3ab387f0ac5ebd5ed21a322b4b386e7d1e78"
+          ],
+          "file": "2f1fd090847cc8da02d95f2f3bd61248a659d19720086a0a7c5ec4dab263ea4e"
+        }
+      ],
+      "failures": [],
+      "limits": [
+        "v1 first save failed (save v1: error busy: busy); retried"
+      ],
+      "scenario": "legacy-read",
+      "version": "0.4.1",
+      "gitHead": "cd6731c30a33efa29343cd9ea861e19bd8ca430b",
+      "integrity": "sha512-Kd8YCgBUI+CkNM7n8Z9XeBXUQzyiYKcEoyIu5PnJq3Z+BxiArfjJb73YeXJ/7zIso66EfFQfRR3kKRKzftvi/Q==",
+      "tarballSha1": "933c576889b072ce6a5077c45d3f15b6f7fd8f13",
+      "commit": "2673a01c3dfc03fdc3aef87ff898543f4df4d027",
+      "dirty": true,
+      "mistl": "mistl 0.1.0 dev build 45dbce3017d8d0a32b4fd52caece88ebea01c0a37d76299890b0c50e24adad76",
+      "ms": 65792,
+      "ok": true
+    }
+  },
+  "network": {
+    "signaling": "own relay on 127.0.0.1, no STUN/TURN",
+    "socketSamples": 342,
+    "destinations": 2,
+    "external": []
+  },
+  "ok": true
+}

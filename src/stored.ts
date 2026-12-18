@@ -1,5 +1,14 @@
+import { isRecord } from './core/parse.js'
+
 export function read(key: string, storage?: Storage): unknown { try { return JSON.parse(storage?.getItem(key) ?? 'null') } catch { return null } }
-export function write(key: string, value: unknown, storage?: Storage): void { try { storage?.setItem(key, JSON.stringify(value)) } catch { /* Storage is optional. */ } }
+export const isForeign = (value: unknown): boolean => isRecord(value) && Object.hasOwn(value, 'v') && value.v !== 1
+
+// Recheck on each write: a different client can replace a record while this tab is open.
+export function write(key: string, value: unknown, storage?: Storage): boolean {
+  if (isForeign(read(key, storage))) return false
+  try { storage?.setItem(key, JSON.stringify(value)) } catch { /* Storage is optional. */ }
+  return true
+}
 
 type Listener = (storage: Storage | undefined, key: string | null) => void
 const listeners = new Set<Listener>()

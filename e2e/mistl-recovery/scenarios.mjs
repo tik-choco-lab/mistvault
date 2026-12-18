@@ -1,4 +1,5 @@
-import { sleep, until } from './harness.mjs'
+import assert from 'node:assert/strict'
+import { sha, sleep, until } from './harness.mjs'
 
 const MIB = 1024 * 1024
 const settled = device => ['upToDate', 'restored', 'saved'].includes(device.vault.getView().status)
@@ -49,7 +50,67 @@ async function onlyOldProvider(t, file = 0) {
   return { w, v1, v2, old, newer }
 }
 
+async function saveLegacyData(t, device, first) {
+  const version = device.edit({ file: 128 * 1024, splitFile: first ? 2 * MIB + 137 : 0 })
+  let ms
+  try { ms = await device.save(version) } catch (error) {
+    // Several parts at once can exceed the provider's request wait ("busy"). Retry as a user would.
+    t.limit(true, `v${version.number} first save failed (${error.message.split('\n')[0]}); retried`)
+    ms = await savedEventually(device, version)
+  }
+  t.record(`save v${version.number}`, { ms, seq: version.seq, acceptedBy: version.acceptedBy, hash: version.hash })
+  const heads = device.partHeads
+  t.record('part writes', { heads })
+  // The mixed edit adds a new attachment, so checking the format cannot pass vacuously.
+  assert(heads.length, 'no part PUT observed')
+  for (const head of heads) {
+    assert.equal(head.schema, 'tc-vault/part/1')
+    assert.equal(head.v, 1)
+  }
+  await replicated(t, version, t.cluster.replicas)
+  await device.close() // Do not let the writer serve any of the restored bytes.
+  return version
+}
+
+async function restoreLegacyData(t, version, api, keepOpen = false) {
+  const device = t.cluster.device('reader', api)
+  const result = await t.restore(`fresh reader of v${version.number}`, [version], undefined, { device, keepOpen })
+  assert(!result.error, result.error)
+  assert.equal(result.hash, version.hash, 'body SHA-256')
+  // Each part ID contains its original SHA-256. Also check the file in the app's chunk order.
+  const parts = version.data.files.map(({ id }) => {
+    const hash = sha(device.bytes.get(id))
+    assert.equal('f:' + hash, id, 'attachment SHA-256')
+    return hash
+  })
+  const { chunks, hash } = JSON.parse(device.data.records.file.value)
+  assert(chunks.length > 1)
+  const file = sha(Buffer.concat(chunks.map(id => device.bytes.get(id))))
+  assert.equal(file, hash, 'reassembled file SHA-256')
+  t.record('verified SHA-256', { body: result.hash, parts, file })
+  return device
+}
+
 export const scenarios = {
+  'legacy-write': {
+    title: 'published writer, fresh current editor, fresh published reader',
+    async run(t, published) {
+      const old = await opened(t, t.cluster.device('writer', published))
+      const first = await saveLegacyData(t, old, true)
+      const editor = await restoreLegacyData(t, first, undefined, true)
+      const edited = await saveLegacyData(t, editor, false)
+      await restoreLegacyData(t, edited, published)
+    },
+  },
+
+  'legacy-read': {
+    title: 'current writer, fresh published reader',
+    async run(t, published) {
+      const first = await saveLegacyData(t, await writer(t), true)
+      await restoreLegacyData(t, first, published)
+    },
+  },
+
   failover: {
     title: 'save, kill providers one by one, restore from the others', providers: 3,
     async run(t) {

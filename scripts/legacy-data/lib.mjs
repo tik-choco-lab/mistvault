@@ -13,10 +13,12 @@ export const pins = JSON.parse(readFileSync(new URL('versions.json', import.meta
 export const sha256 = data => createHash('sha256').update(data).digest('hex')
 export const json = data => JSON.stringify(data, null, 2) + '\n'
 
-export async function withPublished(pin, work = tmpdir(), run) {
+// The MISTL runner packs before isolation and imports only inside it.
+export function unpackPublished(pin, work = tmpdir()) {
   assert.match(pin.version, /^\d+\.\d+\.\d+$/)
   mkdirSync(work, { recursive: true })
   const cwd = mkdtempSync(join(work, 'mistvault-'))
+  const cleanup = () => rmSync(cwd, { recursive: true, force: true })
   try {
     execFileSync('npm', ['pack', name + '@' + pin.version, '--ignore-scripts', '--prefer-offline', '--loglevel=error'],
       { cwd, stdio: 'inherit' })
@@ -28,11 +30,25 @@ export async function withPublished(pin, work = tmpdir(), run) {
     const pkg = JSON.parse(readFileSync(join(cwd, 'package/package.json')))
     assert.equal(pkg.name, name)
     assert.equal(pkg.version, pin.version)
-    const api = await import(pathToFileURL(join(cwd, 'package/dist/index.js')))
-    return await run(api, createHash('sha1').update(tarball).digest('hex'))
-  } finally {
-    rmSync(cwd, { recursive: true, force: true })
+    return { dir: join(cwd, 'package'), sha1: createHash('sha1').update(tarball).digest('hex'), cleanup }
+  } catch (error) {
+    cleanup()
+    throw error
   }
+}
+
+export async function withPublished(pin, work, run) {
+  const { dir, sha1, cleanup } = unpackPublished(pin, work)
+  try {
+    const api = await import(pathToFileURL(join(dir, 'dist/index.js')))
+    return await run(api, sha1)
+  } finally { cleanup() }
+}
+
+export function checkout() {
+  const git = (...args) => execFileSync('git', args, { cwd: new URL('../../', import.meta.url),
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
+  return { commit: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain')) }
 }
 
 export class Provider {
