@@ -266,7 +266,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       const ctx = partContext(s)
       const parts = ctx.adapter
       ctx.adapter = { list: value => parts.list(value), read: id => parts.read(id), has: id => parts.has(id),
-        write: (id, bytes) => mutate(s, () => parts.write(id, bytes)), maxBytes: parts.maxBytes }
+        write: (id, bytes) => mutate(s, () => parts.write(id, bytes)), maxBytes: parts.maxBytes, immutable: parts.immutable }
       pendingParts = listedParts(adapter.parts, snapshot).length; emit()
       const remaining = await fetchParts(ctx, snapshot)
       if (current()) { pendingParts = remaining; emit() }

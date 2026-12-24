@@ -11,6 +11,12 @@ export interface VaultParts<S> {
   has(id: string): Promise<boolean>
   write(id: string, bytes: Uint8Array): Promise<void>
   maxBytes?: number
+  /**
+   * Declares that the bytes behind an ID never change, for example when IDs are content hashes.
+   * Saves then skip `read` and hashing for parts whose provider head matches the uploaded record.
+   * Leave unset if an ID can be reused for different bytes: such changes would not be uploaded.
+   */
+  immutable?: boolean
 }
 export const DEFAULT_MAX_PART_BYTES = DEFAULT_MAX_BLOB - 64 * 1024
 export const DEFAULT_PART_GC_GRACE_MS = 24 * 60 * 60 * 1000
@@ -64,6 +70,18 @@ export function observePartReferences<S>(ctx: PartContext<S>, snapshot: S, main:
 function invalidatePart<S>(ctx: PartContext<S>, id: string): void {
   if (ctx.state.parts[id]) { delete ctx.state.parts[id]; ctx.persist() }
 }
+/** Whether the provider still holds the exact generation recorded for a part. */
+async function isRecordedHead<S>(ctx: PartContext<S>, id: string): Promise<boolean> {
+  if (!ctx.state.parts[id]?.headHash || ctx.collecting?.has(id)) return false
+  const keys = await derivePartKeys(ctx.app, ctx.code, id)
+  if (!ctx.active()) return false
+  const head = await ctx.client.getHead(keys.slot)
+  if (!head || head.schema !== PART_SCHEMA || !await verifyHead(head, { slot: keys.slot, writer: keys.writer })) return false
+  const generation = await headHash(head)
+  // Collection may have started, or dropped the record, during the checks above.
+  const tracked = ctx.state.parts[id]
+  return tracked?.seq === head.seq && tracked.headHash === generation && !ctx.collecting?.has(id)
+}
 export async function uploadParts<S>(ctx: PartContext<S>, snapshot: S): Promise<void> {
   await uploadListedParts(ctx, listedParts(ctx.adapter, snapshot))
 }
@@ -74,6 +92,9 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
     if (!ctx.active() || ctx.canUpload?.() === false) return
     const max = adapter.maxBytes ?? DEFAULT_MAX_PART_BYTES
     if (size > max) { omitted.add(id); return }
+    // Anything short of an exact match falls through to the full check and repair below.
+    if (adapter.immutable && await isRecordedHead(ctx, id)) return
+    if (!ctx.active()) return
     const bytes = await adapter.read(id)
     if (!ctx.active()) return
     if (!bytes || bytes.byteLength > max) { omitted.add(id); return }

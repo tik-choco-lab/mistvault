@@ -230,11 +230,17 @@ Render `<ScopeVaultPanel vault={vault} />` from `@tik-choco/mistvault/preact` fo
 
 ## Attachments
 
-Add `adapter.parts` with `list(state)`, `read(id)`, `has(id)`, `write(id, bytes)` and optional `maxBytes`. IDs must match `[A-Za-z0-9_.:-]{1,128}`; content-addressed IDs such as `f:` plus a SHA-256 hex digest are recommended. Report the actual uncompressed size in `list`.
+Add `adapter.parts` with `list(state)`, `read(id)`, `has(id)`, `write(id, bytes)` and optional `maxBytes` and `immutable`. IDs must match `[A-Za-z0-9_.:-]{1,128}`; content-addressed IDs such as `f:` plus a SHA-256 hex digest are recommended. Report the actual uncompressed size in `list`.
 
 Parts derive distinct slot, AES-GCM and Ed25519 keys from the application's cached PBKDF2 master, without extra PBKDF2 work. New or changed attachments upload before the main checkpoint. Missing attachments download after restore with concurrency limited to two. The default maximum is 32 MiB minus 64 KiB. Oversized, locally missing and provider-quota-limited attachments are listed as omitted; the main checkpoint still saves. Omission metadata is local to each app and device.
 
 Save and restore check provider heads even when bytes are available locally. A missing or deleted part invalidates its uploaded cache entry and is uploaded again from local bytes. Saves also recheck parts after the main ACK. If a restore cannot obtain bytes, the part stays pending and retries on later restores and polls; no placeholder bytes are written.
+
+By default, every save reads and hashes all listed attachments to detect changed bytes. Set `immutable: true` if the bytes behind an ID never change, as with content-addressed IDs. Saves still check each provider head, but skip `read` and hashing when it matches the uploaded record. Such a part is not listed as omitted even if its local bytes are gone. Parts that are missing, deleted, changed on the provider, being collected or without a complete upload record are read and repaired as usual. Do not set it if an ID can be reused for different bytes, because the change would not be uploaded.
+
+```ts
+adapter.parts = { list, read, has, write, immutable: true }
+```
 
 A part becomes eligible for collection only after every acknowledged or observed current main state has left it unreferenced for at least 24 hours. The per-part `unreferencedSince` timestamp persists across reloads and resets whenever references return. Set `partGcGraceMs` to a nonnegative duration in milliseconds to configure this grace. Collection verifies the tracked part's exact generation and rechecks the current main head immediately before deletion. A changed main head defers collection. Grace and repair mitigate delayed deletion races; excluding them completely requires provider-side reference counting. The uploaded cache entry is removed before DELETE, and a separate pending deletion record supports retries even if the ACK is lost. Collection runs in the background and requires providers supporting the `delete` feature. Providers supporting `delete-continue` can recreate a deleted slot using its next sequence and deleted-head parent. Collection concerns this application's previously recorded part slots only.
 
