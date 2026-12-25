@@ -3,7 +3,7 @@ import { boundedText, DEFAULT_MAX_BLOB, HASH_RE, isRecord, parseDelete, parseHea
 import type { EscrowHead, SignedDelete } from './head.js'
 
 export const MAX_MESSAGE_BYTES = 16 * 1024
-export const ERROR_CODES = ['conflict', 'bad_request', 'bad_sig', 'bad_signature', 'writer_mismatch', 'too_large', 'fetch_failed', 'hash_mismatch', 'quota', 'busy', 'deleted'] as const
+export const ERROR_CODES = ['conflict', 'bad_request', 'bad_sig', 'bad_signature', 'writer_mismatch', 'too_large', 'fetch_failed', 'hash_mismatch', 'quota', 'busy', 'deleted', 'forbidden'] as const
 export type EscrowErrorCode = typeof ERROR_CODES[number]
 export interface EscrowHello { v: 1; type: 'escrow_hello' }
 export interface EscrowProvider { v: 1; type: 'escrow_provider'; maxBlob: number; version: 1; features?: string[] }

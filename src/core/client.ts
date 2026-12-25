@@ -64,6 +64,8 @@ export class EscrowClient {
   private readonly discovered = new Map<string, { maxBlob: number; features?: string[] }>()
   // Providers whose last request timed out; a matched reply clears the mark, a second timeout drops them.
   private readonly silent = new Set<string>()
+  // Providers that denied permission are asked last, for reads too, so that a vault is not read from one and written to another.
+  private readonly refused = new Set<string>()
   // LRU favors recent heads of each slot; retained copies survive peer departures.
   private readonly headProviders = new Map<string, { slot: string; providers: Set<string>; complete: boolean; broadcast: boolean }>()
   private historyEvicted = false
@@ -98,6 +100,7 @@ export class EscrowClient {
       this.joining = null
       this.joined = false
       this.silent.clear()
+      this.refused.clear()
     }
     if (!this.joining) {
       this.subscriptions.push(
@@ -177,6 +180,7 @@ export class EscrowClient {
     for (const request of [...this.pending.values()]) request.finish(null, new EscrowRequestError('closed', 'Escrow client closed'))
     this.discovered.clear()
     this.silent.clear()
+    this.refused.clear()
     this.headProviders.clear()
     this.changeListeners.clear()
     this.announced.clear()
@@ -184,6 +188,7 @@ export class EscrowClient {
   }
   private forget(id: string): void {
     this.silent.delete(id)
+    this.refused.delete(id)
     if (!this.discovered.delete(id)) return
     for (const [slot, provider] of this.announced) if (provider === id) this.announced.delete(slot)
     for (const cb of this.providerListeners) cb()
@@ -203,6 +208,16 @@ export class EscrowClient {
       else this.silent.add(target)
     }
     if (retry && this.pending.has(request.message.id)) this.dispatch(request)
+  }
+  /** A denied request changed nothing at that provider, so another one may still take it. */
+  private refuse(request: Pending, id: string): void {
+    this.refused.add(id)
+    const { message, tried } = request
+    if (!request.pinnedTarget && [...this.discovered].some(([other, provider]) => !tried.has(other) &&
+      (message.type !== 'escrow_put' || provider.maxBlob >= message.head.size))) {
+      request.target = undefined
+      this.dispatch(request)
+    } else request.finish(null, new EscrowRequestError('forbidden', 'Permission denied by the storage provider'))
   }
   getHead(slot: string, timeoutMs = this.options.getTimeoutMs): Promise<EscrowHead | null> {
     if (!SLOT_RE.test(slot)) return Promise.reject(new Error('Invalid escrow slot'))
@@ -288,7 +303,11 @@ export class EscrowClient {
         const head = await this.request({ v: 1, type: 'escrow_get', id: crypto.randomUUID(), slot }, timeoutMs, undefined, undefined, id) as EscrowHead | null
         if (!head || await headHash(head, this.options) !== expected) throw new Error('Unexpected escrow head')
         return head
-      })).catch(() => null)
+      })).catch((error: AggregateError) => {
+        const denied = (e: unknown) => e instanceof EscrowRequestError && e.code === 'forbidden'
+        if (error.errors.length && error.errors.every(denied)) throw error.errors[0]
+        return null
+      })
       if (found) return found
     }
     throw new Error('No provider has the expected escrow head')
@@ -421,10 +440,10 @@ export class EscrowClient {
   }
   private dispatch(request: Pending): void {
     if (request.target || this.closed) return
-    // Prefer providers this request has not tried, that answered last and that announced the slot's
-    // latest change, then a stable id order.
+    // Prefer providers this request has not tried, that did not deny permission, that answered last and
+    // that announced the slot's latest change, then a stable id order.
     const announcer = this.announced.get(request.message.type === 'escrow_put' ? request.message.head.slot : request.message.slot)
-    const rank = (id: string) => (request.tried.has(id) ? 4 : 0) + (this.silent.has(id) ? 2 : 0) + (announcer === undefined || announcer === id ? 0 : 1)
+    const rank = (id: string) => (request.tried.has(id) ? 8 : 0) + (this.refused.has(id) ? 4 : 0) + (this.silent.has(id) ? 2 : 0) + (announcer === undefined || announcer === id ? 0 : 1)
     const entries = [...this.discovered].sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
     const target = request.pinnedTarget
       ? entries.find(([id]) => id === request.pinnedTarget)
@@ -506,12 +525,14 @@ export class EscrowClient {
     } else if (message.type === 'escrow_ack' && request.message.type === 'escrow_put') {
       const ack: EscrowAck = message
       if (ack.slot === slot && ack.seq === request.message.head.seq && ack.hash === request.expectedHash) {
+        this.refused.delete(fromId)
         request.finish({ type: 'ack', slot, seq: ack.seq, hash: ack.hash, head: request.message.head })
       }
     } else if (message.type === 'escrow_deleted' && request.message.type === 'escrow_delete' && message.slot === slot) {
       request.finish({ type: 'deleted' })
     } else if (message.type === 'escrow_error') {
-      if (message.code === 'conflict') {
+      if (message.code === 'forbidden') this.refuse(request, fromId)
+      else if (message.code === 'conflict') {
         if (request.message.type === 'escrow_get') return
         const writer = request.message.type === 'escrow_put' ? request.message.head.writer : request.writer!
         if (message.head && !await verifyHead(message.head, { ...this.options, slot, writer })) return

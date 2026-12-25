@@ -652,3 +652,84 @@ describe('silent providers', () => {
     } finally { client.dispose(); vi.useRealTimers() }
   })
 })
+
+describe('providers that deny permission', () => {
+  // Ids in `denied` answer reads and writes with forbidden, exactly as mistl encodes it.
+  class Denying extends FakeTransport {
+    denied = new Set<string>()
+    override send(_room: string, to: string | null, bytes: Uint8Array) {
+      const message = parseEscrowMessage(bytes)!
+      this.sent.push({ to, message })
+      if (message.type === 'escrow_hello' || !to || !('id' in message)) return
+      queueMicrotask(() => { void (async () => {
+        if (this.denied.has(to)) {
+          const reply = utf8(JSON.stringify({ v: 1, type: 'escrow_error', id: message.id, code: 'forbidden', message: 'forbidden' }))
+          for (const cb of this.messages) cb(to, reply)
+        } else if (message.type === 'escrow_get') this.emit({ v: 1, type: 'escrow_head', id: message.id, slot: message.slot, head: this.head }, to)
+        else if (message.type === 'escrow_put') this.emit({ v: 1, type: 'escrow_ack', id: message.id, slot: message.head.slot, seq: message.head.seq, hash: await headHash(message.head) }, to)
+      })() })
+    }
+  }
+  const targets = (t: FakeTransport, type: string) => t.sent.filter(s => s.message.type === type).map(s => s.to)
+  const setup = async (...ids: string[]) => {
+    const transport = new Denying(), client = new EscrowClient(transport, 'escrow')
+    transport.features = ['delete']
+    await client.join(); for (const id of ids) transport.provider(id)
+    return { transport, client }
+  }
+
+  it('fails reads, writes and deletions with forbidden before any timeout and keeps the provider', async () => {
+    // Fake timers never advance here, so no result can come from a timeout.
+    vi.useFakeTimers()
+    const { transport, client } = await setup('a')
+    const keys = await deriveEscrowKeys(vector.input.app, vector.input.roomId)
+    transport.denied.add('a')
+    const denied = { code: 'forbidden', message: expect.stringContaining('Permission denied') }
+    try {
+      for (let i = 0; i < 3; i++) {
+        await expect(client.getHead(vector.slot)).rejects.toMatchObject(denied)
+        expect(await client.put(fixture())).toMatchObject({ type: 'error', ...denied })
+      }
+      await expect(client.fetchLatestWithKeys(keys)).rejects.toMatchObject(denied)
+      expect(await client.deleteWithKeys(keys, fixture())).toMatchObject({ type: 'error', ...denied })
+      expect([...client.providers.keys()]).toEqual(['a'])
+      transport.denied.clear()
+      expect(await client.put(fixture())).toMatchObject({ type: 'ack' })
+    } finally { client.dispose(); vi.useRealTimers() }
+  })
+
+  it('moves a denied request to another provider at once and asks that one first afterwards', async () => {
+    vi.useFakeTimers()
+    const { transport, client } = await setup('a', 'b')
+    transport.denied.add('a'); transport.head = fixture()
+    try {
+      expect(await client.put(fixture())).toMatchObject({ type: 'ack' })
+      expect(targets(transport, 'escrow_put')).toEqual(['a', 'b'])
+      expect(await client.getHead(vector.slot)).toEqual(fixture())
+      expect(targets(transport, 'escrow_get')).toEqual(['b'])
+      transport.denied.add('b')
+      await expect(client.getHead(vector.slot)).rejects.toMatchObject({ code: 'forbidden' })
+      expect(targets(transport, 'escrow_get')).toEqual(['b', 'b', 'a'])
+    } finally { client.dispose(); vi.useRealTimers() }
+  })
+
+  it('does not move a denied write to a provider that cannot take its size', async () => {
+    vi.useFakeTimers()
+    const { transport, client } = await setup('a')
+    transport.denied.add('a'); transport.maxBlob = 28; transport.provider('b')
+    try {
+      expect(fixture().size).toBeGreaterThan(28)
+      expect(await client.put(fixture())).toMatchObject({ type: 'error', code: 'forbidden' })
+      expect(targets(transport, 'escrow_put')).toEqual(['a'])
+    } finally { client.dispose(); vi.useRealTimers() }
+  })
+
+  it('reports forbidden when every provider denies the search for an expected head', async () => {
+    const { transport, client } = await setup('a', 'b')
+    transport.denied.add('a').add('b')
+    try {
+      const keys = await deriveEscrowKeys(vector.input.app, vector.input.roomId)
+      await expect(client.fetchLatestWithKeys(keys, undefined, await headHash(fixture()))).rejects.toMatchObject({ code: 'forbidden' })
+    } finally { client.dispose() }
+  })
+})
