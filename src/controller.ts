@@ -6,6 +6,8 @@ import type { VaultMode, VaultSettings } from './settings.js'
 import { parseAppState } from './appState.js'
 import { isForeign, read } from './stored.js'
 import type { VaultParts } from './parts.js'
+import { createPreviousVaults, parsePreviousVaults } from './previous.js'
+import type { PreviousVault } from './previous.js'
 import { createVaultSession } from './session.js'
 
 export interface VaultAdapter<S> {
@@ -25,6 +27,16 @@ export interface VaultView {
   error?: string; savedAt: number; restoredAt: number; lastSeq: number
   parts: { stored: number; pending: number; omitted: number }
   hasParts?: boolean
+  /** Previous vaults this app has not merged or confirmed empty yet. While set, do not present the data as complete. */
+  previousPending?: number
+}
+export interface ImportCodeOptions {
+  /**
+   * Vaults used before this code. Each app merges them once, read-only, and saves nothing until all are confirmed.
+   * Replaces the stored list; an empty list gives up on vaults that cannot be reached.
+   * Omit vaults that a removed device can still write to: their heads are not checked against a trusted record.
+   */
+  previous?: readonly PreviousVault[]
 }
 export interface VaultController {
   getView(): VaultView
@@ -32,7 +44,8 @@ export interface VaultController {
   enable(): void; disable(): void
   setAppEnabled(on: boolean): void
   configure(mode: VaultMode, room?: string): boolean
-  importCode(code: string): boolean
+  /** Also accepts the current code when `previous` is given. */
+  importCode(code: string, options?: ImportCodeOptions): boolean
   revealCode(): string | null
   saveNow(): Promise<void>; restoreNow(): Promise<void>
   dispose(): void
@@ -54,8 +67,9 @@ export interface VaultOptions<S> {
 export function createVault<S>(o: VaultOptions<S>): VaultController {
   const app = o.adapter.app, storage = o.storage ?? browserStorage()
   let settings = loadSettings(storage), writing = false, disposed = false
+  const previous = createPreviousVaults(app, storage)
   const core = createVaultSession({
-    ...o, app, autoRoomApp: 'tc-vault', lockName: 'tc-vault:' + app,
+    ...o, app, previous, autoRoomApp: 'tc-vault', lockName: 'tc-vault:' + app,
     loadState: () => loadAppState(app, storage), saveState: state => saveAppState(app, state, storage),
     acquire: () => ({ transport: typeof o.transport === 'function' ? o.transport() : o.transport }),
   })
@@ -100,10 +114,14 @@ export function createVault<S>(o: VaultOptions<S>): VaultController {
     enable: () => { if (!configure('auto')) return false },
     disable: () => { if (!configure('off')) return false }, configure,
     setAppEnabled(on) { if (!disposed) { core.state.enabled = on; core.persist(); core.start(settings) } },
-    importCode(input) {
+    importCode(input, options) {
       const code = parseVaultCode(input)
       if (!code || disposed) return false
-      if (code === settings.code) return !isForeign(read(SETTINGS_KEY, storage))
+      const list = options?.previous === undefined ? undefined : parsePreviousVaults(options.previous, code)
+      if (list === null || isForeign(read(SETTINGS_KEY, storage))) return false
+      // Stored first, so that no tab starts on the new code without knowing about the earlier vaults.
+      if (list && !previous.set(code, list)) return false
+      if (code === settings.code) { if (list) core.start(settings); return true }
       return applySettings({ ...settings, code })
     },
     revealCode: () => settings.code || null,

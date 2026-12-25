@@ -190,6 +190,18 @@ export async function fetchParts<S>(ctx: PartContext<S>, snapshot: S): Promise<n
   })
   return pending
 }
+/** Copies parts of a previous vault that are still referenced and missing locally. Throws if any cannot be confirmed. */
+export async function copyParts<S>(ctx: Pick<PartContext<S>, 'adapter' | 'app' | 'code' | 'client' | 'active'>, previous: S, merged: S): Promise<void> {
+  const wanted = new Set(listedParts(ctx.adapter, merged).map(p => p.id))
+  await mapParts(listedParts(ctx.adapter, previous).filter(p => wanted.has(p.id)), async ({ id }) => {
+    if (!ctx.active() || await ctx.adapter.has(id)) return
+    const latest = await ctx.client.fetchLatestWithKeys(await derivePartKeys(ctx.app, ctx.code, id))
+    // The previous vault may never have stored this part, for example because it was too large.
+    if (!ctx.active() || !latest) return
+    if (latest.head.schema !== PART_SCHEMA) throw new Error('Unsupported part schema')
+    await ctx.adapter.write(id, latest.plaintext)
+  })
+}
 /** Validate the exact part generation, then re-check the main head immediately before deletion. */
 export async function collectParts<S>(ctx: PartContext<S>, snapshot: S, main: EscrowHead): Promise<void> {
   const keep = new Set(listedParts(ctx.adapter, snapshot).map(p => p.id)), expected = await headHash(main)

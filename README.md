@@ -162,6 +162,18 @@ Watermarks and attachment inventories belong to the combination of code and effe
 
 Anyone holding the code can read and write the vault. Store it securely. Device links place it in the URL fragment, never in a query parameter. `VaultPanel` removes the fragment when mounted and asks for confirmation before importing. Applications that mount settings later should call `consumeVaultLink()` on load, retain its returned code privately, and pass it as `pendingCode` or offer their own confirmation before calling `importCode`; consuming a link does not import it.
 
+### Replacing a code
+
+Data of an app that was not opened since the code changed is still in the vault of the earlier code. Pass the earlier vaults when importing the new code:
+
+```ts
+vault.importCode(newCode, { previous: [{ code: oldCode }] })
+```
+
+`room` is optional and defaults to the automatic room of that code; give it if the vault used a custom room. Each app reads every listed vault once, never writes to it, and merges it through `adapter.merge`, including attachments that are missing locally. A vault counts as empty only when a provider in its room answers that it has no data. With no provider, no answer or unreadable data, the status is `error`, the app retries, and **nothing is saved to the new vault**. Until all are done, `getView().previousPending` holds the number left; do not present the data as complete or empty.
+
+The list holds up to 32 vaults, replaces the stored one and is shared by all apps on the origin in `tc-vault:previous-v1`; each app records its progress in `tc-vault:previous:<app>:v1`. Both contain vault codes. Calling `importCode` with the current code and a list updates the list, and `previous: []` gives up on vaults that can no longer be reached. An invalid list returns `false` and changes nothing. Do not list a vault that a removed device can still write to: its contents are not checked against a trusted record.
+
 Code helpers accept uppercase and grouped input, then return lowercase canonical base32. Invalid trailing bits are rejected. `vaultLink(url, code)` creates a device link; `revealCode()` returns the current secret only on demand.
 
 ## Controller behavior
@@ -174,7 +186,7 @@ Code helpers accept uppercase and grouped input, then return lowercase canonical
 | `enable()`, `disable()` | Set the shared personal vault to automatic mode or off. |
 | `setAppEnabled(on)` | Change only this application's participation. |
 | `configure(mode, room?)` | Select `auto`, `custom` or `off`; invalid rooms return `false`. |
-| `importCode(code)`, `revealCode()` | Switch codes after caller confirmation, or read the current code. Invalid imports return `false`. |
+| `importCode(code, { previous? })`, `revealCode()` | Switch codes after caller confirmation, optionally merging [earlier vaults](#replacing-a-code), or read the current code. Invalid imports return `false`. |
 | `saveNow()`, `restoreNow()` | Flush dirty data or explicitly restore and merge. Errors appear in the view. |
 | `dispose()` | Stop networking, subscriptions, locks and timers. |
 

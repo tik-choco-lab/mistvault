@@ -29,6 +29,7 @@ npm で公開した MistVault を使い、提供者と端末に残るデータ�
 | 暗号文 | AES-GCM、追加認証データは `tc-escrow/v1\|slot\|seq` | 本体は `gzip`、添付は `none` で復号 |
 | 添付 | `tc-vault/part/1` | `derivePartKeys` で ID ごとに別のスロットと鍵を派生 |
 | 個人設定 | `tc-vault:settings-v1`、`v: 1` | コード、保存先、設定の版 |
+| 前の保管庫 | `tc-vault:previous-v1`、`tc-vault:previous:<app>:v1`、どちらも `v: 1` | 前のコードとルームの一覧、アプリごとの統合済みの記録。現在のコードと違えば無視する。0.4.2 以前は読まない |
 | アプリの状態 | `tc-vault:app:<app>:v1`、`v: 1` | `lastSeq`、`lastHash`、未保存の編集、添付の一覧、参照を確認した世代。削除待ちの記録は任意 |
 | スコープの状態 | `scopeStateKey(app, roomId)` の返すキー、`v: 1` | ルームごとの設定とアプリの状態 |
 | アプリの本体 | アダプターが決める `schema` | `legacySchemas` に旧形式を指定し、`parse(value, schema)` に旧形式が渡ることを確認 |

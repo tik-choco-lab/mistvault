@@ -7,8 +7,9 @@ import type { EscrowHead } from './core/head.js'
 import { defaultAppState } from './settings.js'
 import type { VaultSettings, VaultAppState } from './settings.js'
 import type { VaultAdapter, VaultOptions, VaultView } from './controller.js'
-import { collectParts, fetchParts, listedParts, observePartReferences, uploadParts } from './parts.js'
+import { collectParts, copyParts, fetchParts, listedParts, observePartReferences, uploadParts } from './parts.js'
 import type { PartContext } from './parts.js'
+import type { PreviousVault, PreviousVaults } from './previous.js'
 
 type Timer = ReturnType<typeof setTimeout>
 /** Isolates a session's lease from late join completion in an older session. */
@@ -50,6 +51,8 @@ interface SessionOptions<S> {
   providerFound?(): void
   now?: () => number; partGcGraceMs?: number
   poll?: VaultOptions<S>['poll']
+  /** Vaults of earlier codes. Nothing is written to the current vault until all of them are merged or confirmed empty. */
+  previous?: Pick<PreviousVaults, 'pending' | 'finish'>
 }
 export function createVaultSession<S>(o: SessionOptions<S>) {
   const { adapter } = o, now = o.now ?? Date.now
@@ -62,11 +65,13 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   const queues = o.workQueues ?? new Map<string, Promise<void>>()
   let status: VaultView['status'] = 'off', error: string | undefined, pendingParts = 0
   const listeners = new Set<(view: VaultView) => void>()
-  const getView = (): VaultView => ({ mode: settings.mode, appEnabled: state.enabled,
+  const unmerged = (code: string) => o.previous?.pending(code) ?? []
+  const getView = (): VaultView => { const previousPending = unmerged(settings.code).length; return { mode: settings.mode, appEnabled: state.enabled,
     room: settings.mode === 'auto' ? autoRoom : settings.mode === 'custom' ? settings.room : '', autoRoom,
     hasCode: !!settings.code, status, ...(error ? { error } : {}), savedAt: state.savedAt,
     restoredAt: state.restoredAt, lastSeq: state.lastSeq,
-    hasParts: !!adapter.parts, parts: { stored: Object.keys(state.parts).length, pending: pendingParts, omitted: state.omitted.length } })
+    hasParts: !!adapter.parts, parts: { stored: Object.keys(state.parts).length, pending: pendingParts, omitted: state.omitted.length },
+    ...(previousPending ? { previousPending } : {}) } }
   const emit = () => { if (!disposed) for (const cb of listeners) { try { cb(getView()) } catch { /* Subscribers are isolated. */ } } }
   const update = (next: VaultView['status'], message?: string) => { status = next; error = message; emit() }
   const active = (s: Session) => session === s
@@ -199,6 +204,77 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       try { return adapter.apply(value) } finally { s.applying = false }
     })
   }
+  /** Merges remote state into the local store, starting over if a local edit lands in between. */
+  async function mergeLocal(s: Session, remote: S): Promise<S | undefined> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      refreshDirty()
+      const generation = revision, edits = stamp(), local = await adapter.snapshot()
+      if (!active(s) || disposed) return
+      const snapshot = adapter.merge(local, remote)
+      refreshDirty()
+      if (generation !== revision || edits.version !== (state.editVersion ?? 0) || edits.token !== state.editToken) continue
+      await apply(s, snapshot)
+      return snapshot
+    }
+    markDirty(); throw new Error('Local edits changed during restore; retrying later')
+  }
+  function parseRemote(plaintext: Uint8Array, schema: string): S {
+    if (schema !== adapter.schema && !adapter.legacySchemas?.includes(schema)) throw new Error('Unsupported vault schema')
+    return adapter.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plaintext)), schema)
+  }
+  /**
+   * Merges each previous vault once without writing to it. A vault counts as empty only when a provider
+   * of its room says so; anything else (no provider, no answer, unreadable data) throws and is retried.
+   */
+  async function importPrevious(s: Session, entries: PreviousVault[]): Promise<void> {
+    const current = () => active(s) && !disposed, signal = s.lockAbort.signal
+    const clients = new Map<string, EscrowClient>(), cleanup: (() => void)[] = []
+    const open = (room: string): EscrowClient => {
+      const shared = room === s.client!.room ? s.client! : clients.get(room)
+      if (shared) return shared
+      const lease = o.acquire(room, () => !!clients.get(room)?.providers.size)
+      cleanup.push(() => lease.release?.())
+      const client = new EscrowClient(sessionTransport(lease.transport, signal), room, { canPut: () => false })
+      clients.set(room, client)
+      const close = () => client.dispose()
+      signal.addEventListener('abort', close, { once: true })
+      cleanup.unshift(() => { signal.removeEventListener('abort', close); close() })
+      return client
+    }
+    try {
+      const results = await Promise.allSettled(entries.map(async entry => {
+        const [keys, auto] = await Promise.all([deriveEscrowKeys(o.app, entry.code), deriveAutoRoom(o.autoRoomApp, entry.code)])
+        signal.throwIfAborted()
+        const client = open(entry.room ?? auto)
+        if (!await client.waitForProvider(20000)) throw new Error('no provider found')
+        return { entry, client, latest: await client.fetchLatestWithKeys(keys) }
+      }))
+      const failures: unknown[] = []
+      for (const result of results) {
+        if (!current()) return
+        if (result.status === 'rejected') { failures.push(result.reason); continue }
+        const { entry, client, latest } = result.value
+        try {
+          if (latest) {
+            const remote = parseRemote(latest.plaintext, latest.head.schema)
+            const merged = await mergeLocal(s, remote)
+            if (!current() || !merged) return
+            markDirty()
+            const parts = adapter.parts
+            if (parts) await copyParts({ app: o.app, code: entry.code, client, active: current,
+              adapter: { list: value => parts.list(value), read: id => parts.read(id), has: id => parts.has(id),
+                write: (id, bytes) => mutate(s, () => parts.write(id, bytes)) } }, remote, merged)
+            if (!current()) return
+          }
+          o.previous!.finish(s.code, entry)
+        } catch (e) { failures.push(e) }
+      }
+      if (failures.length && current()) {
+        const reason = failures[0]
+        throw new Error('A previous vault is not confirmed yet, so saving is paused: ' + (reason instanceof Error ? reason.message : String(reason)))
+      }
+    } finally { for (const run of cleanup) run() }
+  }
   async function restore(s: Session, force = false, captured?: Captured, hinted = false): Promise<void> {
     const current = () => active(s) && (!disposed || !!captured)
     if (!current() || !s.client || !s.keys) return
@@ -208,7 +284,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     update('restoring')
     const head = await s.client.getHead(s.keys.slot)
     if (!current()) return
-    let snapshot: S | undefined
+    let snapshot: S | undefined, result: 'restored' | 'upToDate' = 'upToDate', imported = false
     // A stored watermark may come from an earlier version of this adapter.
     if (head && (head.seq > state.lastSeq || force || !s.initialized &&
       (o.isWriter || head.seq === state.lastSeq && head.schema !== adapter.schema))) {
@@ -217,8 +293,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       if (!latest) throw new Error('Vault head disappeared during restore')
       const { schema } = latest.head
       const legacy = schema !== adapter.schema
-      if (legacy && !adapter.legacySchemas?.includes(schema)) throw new Error('Unsupported vault schema')
-      const remote = adapter.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(latest.plaintext)), schema)
+      const remote = parseRemote(latest.plaintext, schema)
       const hash = await headHash(latest.head)
       if (!current()) return
       let dirty = false
@@ -229,18 +304,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
         snapshot = adapter.merge(local, remote)
         captured.snapshot = Promise.resolve(snapshot)
       } else {
-        let applied = false
-        for (let attempt = 0; attempt < 4; attempt++) {
-          refreshDirty()
-          const generation = revision, edits = stamp(), local = await adapter.snapshot()
-          if (!current()) return
-          snapshot = adapter.merge(local, remote)
-          refreshDirty()
-          if (generation !== revision || edits.version !== (state.editVersion ?? 0) || edits.token !== state.editToken) continue
-          await apply(s, snapshot)
-          applied = true; break
-        }
-        if (!applied) { markDirty(); throw new Error('Local edits changed during restore; retrying later') }
+        snapshot = await mergeLocal(s, remote)
         if (!current()) return
         const after = await adapter.snapshot()
         if (!current()) return
@@ -258,11 +322,19 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       if (adapter.parts) observePartReferences(partContext(s), remote, latest.head)
       s.collect = () => gc(s, remote, latest.head)
       if (dirty) markDirty()
-      persist(); update('restored')
+      persist(); result = 'restored'
     } else {
       if (!head) { state.lastSeq = 0; state.lastHash = null; if (!captured) markDirty() }
-      update('upToDate')
     }
+    const previous = captured ? [] : unmerged(s.code)
+    if (previous.length) {
+      // Only the writing tab merges them; the others stay in "restoring" and follow its save.
+      if (!canWrite(s)) return
+      await importPrevious(s, previous)
+      if (!current()) return
+      snapshot = undefined; imported = true
+    }
+    update(result)
     if (!current()) return
     s.initialized = true
     if (adapter.parts && !captured) {
@@ -280,7 +352,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     persist()
     // A result that only differs from the announced head through merging waits for the periodic check.
     // Two devices whose merges disagree would otherwise keep triggering full uploads on each other.
-    if (state.dirty && !s.saving && (!hinted || wasDirty || revision !== startRevision)) schedule(s)
+    if (state.dirty && !s.saving && (!hinted || imported || wasDirty || revision !== startRevision)) schedule(s)
   }
   const mayCheck = () => !!o.poll?.whenHidden || globalThis.document?.visibilityState !== 'hidden'
   /** Checks the remote head now instead of at the next poll. The hint only decides when to look. */
@@ -299,7 +371,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   }
   function gc(s: Session, snapshot: S, head: EscrowHead) {
     s.collect = () => gc(s, snapshot, head)
-    if (disposed || !adapter.parts || s.gc || !active(s)) return
+    if (disposed || !adapter.parts || s.gc || !active(s) || unmerged(s.code).length) return
     const locks = globalThis.navigator?.locks
     if (locks && o.isWriter) {
       if (queues.has(o.lockName)) { if (canWrite(s)) s.collectOnIdle = true; return }
@@ -334,8 +406,8 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     clearWrites(s)
     refreshDirty()
     if (!current() || !canWrite(s) || !s.client || !s.keys) return
-    if (!s.initialized) await restore(s, false, captured)
-    if (!current() || !s.initialized || !canWrite(s)) return
+    if (!s.initialized || unmerged(s.code).length) await restore(s, false, captured)
+    if (!current() || !s.initialized || unmerged(s.code).length || !canWrite(s)) return
     if (!s.client.providers.size) { update('noProvider'); reconnect(s); return }
     clearWrites(s)
     s.saving = true
@@ -452,7 +524,10 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
         void locks.request(o.lockName, { signal: s.lockAbort.signal }, async () => {
           if (!active(s)) return
           const held = new Promise<void>(resolve => { s.release = resolve })
-          if (!s.initialized) s.writer = true
+          if (!s.initialized) {
+            s.writer = true
+            if (unmerged(s.code).length) void enqueue(s, () => restore(s))
+          }
           else void enqueue(s, async () => {
             await restore(s, true)
             if (active(s)) { s.writer = true; if (state.dirty) schedule(s) }

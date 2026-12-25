@@ -1,4 +1,4 @@
-import type { VaultController, VaultView } from './controller.js'
+import type { ImportCodeOptions, VaultController, VaultView } from './controller.js'
 import type { VaultMode } from './settings.js'
 
 export type MaybePromise<T> = T | Promise<T>
@@ -9,7 +9,7 @@ export interface VaultPanelController {
   enable(): MaybePromise<void>; disable(): MaybePromise<void>
   setAppEnabled(on: boolean): MaybePromise<void>
   configure(mode: VaultMode, room?: string): MaybePromise<boolean>
-  importCode(code: string): MaybePromise<boolean>
+  importCode(code: string, options?: ImportCodeOptions): MaybePromise<boolean>
   revealCode(): MaybePromise<string | null>
   saveNow(): Promise<void>; restoreNow(): Promise<void>
 }
@@ -31,15 +31,17 @@ const number = (value: unknown): value is number => typeof value === 'number' &&
 // Explicitly project only public view fields, even if a controller adds extra properties.
 function publicView(value: unknown): VaultView | undefined {
   if (!record(value)) return
-  const { mode: m, appEnabled, room, autoRoom, hasCode, status: s, error, savedAt, restoredAt, lastSeq, parts, hasParts } = value
+  const { mode: m, appEnabled, room, autoRoom, hasCode, status: s, error, savedAt, restoredAt, lastSeq, parts, hasParts, previousPending } = value
   if (!mode(m) || typeof appEnabled !== 'boolean' || typeof room !== 'string' || typeof autoRoom !== 'string' ||
     typeof hasCode !== 'boolean' || !status(s) || error !== undefined && typeof error !== 'string' ||
     !number(savedAt) || !number(restoredAt) || !number(lastSeq) || !record(parts) ||
     !number(parts.stored) || !number(parts.pending) || !number(parts.omitted) ||
-    hasParts !== undefined && typeof hasParts !== 'boolean') return
+    hasParts !== undefined && typeof hasParts !== 'boolean' ||
+    previousPending !== undefined && !number(previousPending)) return
   return { mode: m, appEnabled, room, autoRoom, hasCode, status: s, savedAt, restoredAt, lastSeq,
     parts: { stored: parts.stored, pending: parts.pending, omitted: parts.omitted },
-    ...(error !== undefined ? { error } : {}), ...(hasParts !== undefined ? { hasParts } : {}) }
+    ...(error !== undefined ? { error } : {}), ...(hasParts !== undefined ? { hasParts } : {}),
+    ...(previousPending !== undefined ? { previousPending } : {}) }
 }
 
 function invoke(controller: VaultController, method: string, args: unknown[]): unknown {
@@ -52,7 +54,10 @@ function invoke(controller: VaultController, method: string, args: unknown[]): u
       if (mode(args[0]) && (args.length === 1 || args.length === 2 && typeof args[1] === 'string'))
         return controller.configure(args[0], args[1] as string | undefined)
       break
-    case 'importCode': if (args.length === 1 && typeof args[0] === 'string') return controller.importCode(args[0]); break
+    case 'importCode':
+      if (typeof args[0] === 'string' && (args.length === 1 || args.length === 2 && record(args[1])))
+        return args.length === 1 ? controller.importCode(args[0]) : controller.importCode(args[0], args[1] as ImportCodeOptions)
+      break
     case 'revealCode': if (!args.length) return controller.revealCode(); break
     case 'saveNow': if (!args.length) return controller.saveNow(); break
     case 'restoreNow': if (!args.length) return controller.restoreNow(); break
@@ -218,7 +223,7 @@ export function connectVaultController(channel: VaultChannel, options?: { timeou
     enable: () => voidRequest('enable'), disable: () => voidRequest('disable'),
     setAppEnabled: on => voidRequest('setAppEnabled', on),
     configure: (m, room) => room === undefined ? booleanRequest('configure', m) : booleanRequest('configure', m, room),
-    importCode: code => booleanRequest('importCode', code),
+    importCode: (code, options) => options === undefined ? booleanRequest('importCode', code) : booleanRequest('importCode', code, options),
     async revealCode() {
       const result = await request('revealCode')
       if (result !== null && typeof result !== 'string') throw new Error('Invalid vault RPC response')
