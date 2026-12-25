@@ -20,6 +20,8 @@ export class MemoryProvider implements EscrowTransport {
   readonly messages = new Map<string, Set<(from: string, bytes: Uint8Array) => void>>()
   readonly peers = new Map<string, Set<(id: string, joined: boolean) => void>>()
   online = true
+  /** Send `escrow_changed` hints, like a provider with the `notify` feature. Unlike mistl, the writer gets them too. */
+  notify = false
   quota = new Set<string>()
   beforePut?: (message: EscrowPut) => Promise<void>
   join = vi.fn(async (_room: string) => {})
@@ -46,7 +48,7 @@ export class MemoryProvider implements EscrowTransport {
   }
   failures: unknown[] = []
   reply(room: string, message: EscrowMessage) { for (const cb of this.messages.get(room) ?? []) cb('provider', encodeEscrowMessage(message)) }
-  advertise() { for (const room of this.messages.keys()) this.reply(room, { v: 1, type: 'escrow_provider', version: 1, maxBlob: 33554432, features: ['delete', 'delete-continue'] }) }
+  advertise() { for (const room of this.messages.keys()) this.reply(room, { v: 1, type: 'escrow_provider', version: 1, maxBlob: 33554432, features: ['delete', 'delete-continue', ...(this.notify ? ['notify'] : [])] }) }
   async answer(room: string, m: EscrowMessage) {
     if (m.type === 'escrow_hello') { this.advertise(); return }
     if (m.type === 'escrow_get') { this.reply(room, { v: 1, type: 'escrow_head', id: m.id, slot: m.slot, head: this.heads.get(m.slot) ?? null }); return }
@@ -65,7 +67,9 @@ export class MemoryProvider implements EscrowTransport {
       const blob = this.blobs.get(h.cid)
       if (!blob || blob.length !== h.size) throw new Error('Invalid blob')
       this.heads.set(h.slot, h); this.tombstones.delete(h.slot)
-      this.reply(room, { v: 1, type: 'escrow_ack', id: m.id, slot: h.slot, seq: h.seq, hash }); return
+      this.reply(room, { v: 1, type: 'escrow_ack', id: m.id, slot: h.slot, seq: h.seq, hash })
+      if (this.notify && (!old || hash !== await headHash(old))) this.reply(room, { v: 1, type: 'escrow_changed', slot: h.slot, head: hash })
+      return
     }
     if (m.type === 'escrow_delete') {
       const old = this.heads.get(m.slot)
@@ -76,6 +80,7 @@ export class MemoryProvider implements EscrowTransport {
         this.heads.delete(m.slot); this.tombstones.set(m.slot, old)
       }
       this.reply(room, { v: 1, type: 'escrow_deleted', id: m.id, slot: m.slot })
+      if (this.notify && old) this.reply(room, { v: 1, type: 'escrow_changed', slot: m.slot, head: null })
     }
   }
 }

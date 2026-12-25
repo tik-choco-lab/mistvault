@@ -30,7 +30,11 @@ interface Session {
   trailing?: Timer; maximum?: Timer; retry?: Timer; gc?: Promise<void>
   collect?: () => void; collectOnIdle?: boolean; yieldGc?: () => void
   reconnect?: Timer; reconnectDelay: number
+  /** Latest announced head hash (null: deleted) that has not been checked yet; undefined if none. */
+  hint?: string | null; hintTimer?: Timer; hintedAt: number
 }
+/** Minimum time between checks caused by unsigned change hints. */
+const HINT_INTERVAL_MS = 1000
 const gcLocks = new Map<string, { yield(): void; done: Promise<void> }>()
 type Destination = Pick<VaultSettings, 'mode' | 'room' | 'code'>
 export interface TransportLease { transport: EscrowTransport; release?(): void; providerFound?(): void }
@@ -115,7 +119,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   const stop = () => {
     const old = session; session = undefined; pendingParts = 0
     if (!old) return
-    clearWrites(old); clearTimeout(old.retry); clearTimeout(old.reconnect); clearInterval(old.poll)
+    clearWrites(old); clearTimeout(old.retry); clearTimeout(old.reconnect); clearTimeout(old.hintTimer); clearInterval(old.poll)
     old.off?.(); old.lockAbort.abort(); old.release?.(); old.yieldGc?.(); old.client?.dispose(); old.releaseTransport?.()
   }
   const fail = (s: Session, e: unknown) => {
@@ -195,10 +199,11 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       try { return adapter.apply(value) } finally { s.applying = false }
     })
   }
-  async function restore(s: Session, force = false, captured?: Captured): Promise<void> {
+  async function restore(s: Session, force = false, captured?: Captured, hinted = false): Promise<void> {
     const current = () => active(s) && (!disposed || !!captured)
     if (!current() || !s.client || !s.keys) return
     refreshDirty()
+    const wasDirty = state.dirty, startRevision = revision
     if (!s.client.providers.size) { update('noProvider'); reconnect(s); return }
     update('restoring')
     const head = await s.client.getHead(s.keys.slot)
@@ -271,7 +276,26 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       const remaining = await fetchParts(ctx, snapshot)
       if (current()) { pendingParts = remaining; emit() }
     }
-    if (current()) { persist(); if (state.dirty && !s.saving) schedule(s) }
+    if (!current()) return
+    persist()
+    // A result that only differs from the announced head through merging waits for the periodic check.
+    // Two devices whose merges disagree would otherwise keep triggering full uploads on each other.
+    if (state.dirty && !s.saving && (!hinted || wasDirty || revision !== startRevision)) schedule(s)
+  }
+  const mayCheck = () => !!o.poll?.whenHidden || globalThis.document?.visibilityState !== 'hidden'
+  /** Checks the remote head now instead of at the next poll. The hint only decides when to look. */
+  function checkHint(s: Session) {
+    // A hidden page keeps the hint and checks once it is visible again.
+    if (disposed || !active(s) || s.hintTimer || s.hint === undefined || !mayCheck()) return
+    s.hintTimer = setTimeout(() => {
+      void enqueue(s, async () => {
+        const hint = s.hint
+        s.hintTimer = undefined; s.hint = undefined; s.hintedAt = Date.now()
+        // This device's own save, or a check that ran meanwhile, may already cover the hint.
+        if (hint === undefined || hint === state.lastHash || !s.client?.providers.size) return
+        await restore(s, false, undefined, true)
+      })
+    }, Math.min(HINT_INTERVAL_MS, Math.max(0, s.hintedAt + HINT_INTERVAL_MS - Date.now())))
   }
   function gc(s: Session, snapshot: S, head: EscrowHead) {
     s.collect = () => gc(s, snapshot, head)
@@ -389,7 +413,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     stop(); autoRoom = ''
     if (closed || settings.mode === 'off' || !state.enabled || !settings.code) { update('off'); return }
     const s: Session = { code: settings.code, initialized: false, applying: false, writer: false,
-      saving: false, collecting: new Set(), mutations: new Set(), reconnectDelay: 5000, lockAbort: new AbortController() }
+      saving: false, collecting: new Set(), mutations: new Set(), reconnectDelay: 5000, hintedAt: 0, lockAbort: new AbortController() }
     session = s; update('searching')
     void enqueue(s, async () => {
       const [keys, room] = await Promise.all([deriveEscrowKeys(o.app, s.code), deriveAutoRoom(o.autoRoomApp, s.code)])
@@ -408,7 +432,11 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       s.releaseTransport = lease.release
       s.client = new EscrowClient(sessionTransport(lease.transport, s.lockAbort.signal), effectiveRoom,
         o.isWriter ? { canPut: () => active(s) && canWrite(s) } : {})
-      s.off = s.client.onProvider(() => {
+      const offChanged = s.client.onChanged(keys.slot, head => {
+        if (head === state.lastHash) return
+        s.hint = head; checkHint(s)
+      })
+      const offProvider = s.client.onProvider(() => {
         if (!active(s) || disposed) return
         if (!s.client!.providers.size) { update('noProvider'); reconnect(s); return }
         lease.providerFound?.(); o.providerFound?.()
@@ -417,6 +445,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
           await restore(s); if (state.dirty) schedule(s)
         })
       })
+      s.off = () => { offChanged(); offProvider() }
       const locks = globalThis.navigator?.locks
       if (!locks) s.writer = true
       else if (!o.isWriter) {
@@ -463,7 +492,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   }
   const offChanges = adapter.subscribe(changed)
   const flush = () => { refreshDirty(); if (session && state.dirty) void enqueue(session, () => save(session!)) }
-  const online = () => { if (session) reconnect(session, true) }
+  const online = () => { if (session) { reconnect(session, true); checkHint(session) } }
   const visibility = () => { if (globalThis.document?.visibilityState === 'hidden') flush(); else online() }
   globalThis.document?.addEventListener('visibilitychange', visibility)
   globalThis.window?.addEventListener('pagehide', flush)
@@ -491,7 +520,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
         void snapshot.catch(() => {})
         const captured = { snapshot, edits }
         const s = session
-        if (s) { clearWrites(s); clearTimeout(s.retry); clearTimeout(s.reconnect); clearInterval(s.poll) }
+        if (s) { clearWrites(s); clearTimeout(s.retry); clearTimeout(s.reconnect); clearTimeout(s.hintTimer); clearInterval(s.poll) }
         let timer: Timer
         const deadline = new Promise<void>(resolve => { timer = setTimeout(resolve, 10000) })
         const finalSave = configReady.then(() => {

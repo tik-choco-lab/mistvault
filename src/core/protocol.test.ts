@@ -15,6 +15,8 @@ const messages: EscrowMessage[] = [
   { v: 1, type: 'escrow_head', id: '1', slot, head: null },
   { v: 1, type: 'escrow_put', id: '1', head },
   { v: 1, type: 'escrow_ack', id: '1', slot, seq: 1, hash: vector.head_hash_hex },
+  { v: 1, type: 'escrow_changed', slot, head: vector.head_hash_hex },
+  { v: 1, type: 'escrow_changed', slot, head: null },
   ...ERROR_CODES.map(code => ({ v: 1 as const, type: 'escrow_error' as const, id: '1', code, message: '', ...(code === 'conflict' ? { head } : {}) }) as EscrowMessage),
 ]
 describe('escrow protocol', () => {
@@ -52,6 +54,9 @@ describe('escrow protocol', () => {
       { v: 1, type: 'escrow_put', id: '1', head: { ...head, sig: 'bad' } },
       { v: 1, type: 'escrow_ack', id: '1', slot, seq: 0, hash: vector.head_hash_hex },
       { v: 1, type: 'escrow_ack', id: '1', slot, seq: 1, hash: 'A'.repeat(64) },
+      { v: 1, type: 'escrow_changed', slot: 'A'.repeat(32), head: null },
+      { v: 1, type: 'escrow_changed', slot, head: 'A'.repeat(64) },
+      { v: 1, type: 'escrow_changed', slot, head },
       { v: 1, type: 'escrow_error', id: '1', code: 'other', message: '' },
       { v: 1, type: 'escrow_error', id: '1', code: 'busy', message: 'é'.repeat(513) },
       { v: 1, type: 'escrow_error', id: '1', code: 'conflict', message: '' },

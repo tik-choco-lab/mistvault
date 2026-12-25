@@ -188,6 +188,8 @@ Storage reads and writes tolerate unavailable or full localStorage. In that case
 
 `poll?: { intervalMs?: number; whenHidden?: boolean }` configures periodic remote checks for `createVault`, `createScopeVault` and `createScopeVaultManager` (`VaultOptions`, `ScopeVaultOptions` and `ScopeVaultManagerOptions`). The default is every 60000 ms while visible. Positive finite intervals below 1000 ms are clamped to 1000 ms; invalid values fall back to 60000 ms. Set `poll: { whenHidden: true }` to keep polling and reconnecting while hidden, for example in a Chrome MV3 offscreen document.
 
+Providers that list the `notify` feature also send an unsigned `escrow_changed` hint when a slot changes. A visible device (or any device with `whenHidden`) then checks the head at once, at most once per second, and verifies it as usual; a hidden page checks when it becomes visible. Hints can be lost, so the periodic check stays on, and providers without the feature keep working at the polling interval. With the in-memory provider, a save appeared on another device after 6 ms and an edit after 8.0 seconds, nearly all of it the save delay (2026-12-25; network time not included).
+
 ## Per-scope vaults
 
 A folder, ledger, or other shared item can have its own vault. Generate a random room ID with at least 128 bits of entropy for each item. Participants use that ID to join the application's realtime room and derive the item's main and attachment keys. Anyone who knows it can read and write the item's vault. Register the separate mistl room shown by the panel with the escrow provider.

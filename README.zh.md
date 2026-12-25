@@ -146,6 +146,8 @@ mistl escrow rooms add <room>
 
 `createVault`、`createScopeVault` 和 `createScopeVaultManager` 的选项（`VaultOptions`、`ScopeVaultOptions`、`ScopeVaultManagerOptions`）均可指定 `poll?: { intervalMs?: number; whenHidden?: boolean }`。默认仅在页面可见时每 60000 毫秒检查一次。小于 1000 的正有限值会调整为 1000，无效值使用 60000。对于 Chrome MV3 离屏文档等场景，设置 `poll: { whenHidden: true }` 可在页面隐藏时继续轮询和重连。
 
+具有 `notify` 功能的提供者会在槽位变化时额外发送未签名的提示 `escrow_changed`。可见的设备（设置 `whenHidden` 时也包括隐藏页面）会立即获取 head 并照常验证签名，每秒最多检查一次；隐藏的页面会在恢复可见时检查。提示可能丢失，因此定期检查会继续；对于不发送提示的提供者，仍按轮询间隔同步。使用内存模拟提供者时，另一台设备在保存后 6 毫秒、编辑后 8.0 秒显示变更，几乎全部是保存前的等待时间（2026-12-25 测量，不含网络时间）。
+
 ## 按项目划分的保管库
 
 每个文件夹或账本都可以有独立的保管库。为每个项目生成至少 128 位的随机房间 ID。参与者使用该 ID 加入应用的实时房间，并派生主数据和附件的密钥。持有 ID 的人可以读写该项目的保管库。在 mistl 托管设置中注册面板显示的另一个房间。

@@ -67,6 +67,9 @@ export class EscrowClient {
   // LRU favors recent heads of each slot; retained copies survive peer departures.
   private readonly headProviders = new Map<string, { slot: string; providers: Set<string>; complete: boolean; broadcast: boolean }>()
   private historyEvicted = false
+  // The provider that last announced each watched slot. It holds the newest head, while others may lag.
+  private readonly announced = new Map<string, string>()
+  private readonly changeListeners = new Map<string, Set<(head: string | null) => void>>()
   private readonly deleting = new Set<string>()
   private readonly pending = new Map<string, Pending>()
   private readonly subscriptions: Unsubscribe[] = []
@@ -137,6 +140,18 @@ export class EscrowClient {
     this.providerListeners.add(cb)
     return () => { this.providerListeners.delete(cb) }
   }
+  /**
+   * Hints from discovered providers that a slot changed, with the new head's hash or null after a deletion.
+   * They are unsigned and may be lost, repeated or reordered: fetch and verify the head, and keep polling.
+   */
+  onChanged(slot: string, cb: (head: string | null) => void): Unsubscribe {
+    const listeners = this.changeListeners.get(slot) ?? new Set<(head: string | null) => void>()
+    this.changeListeners.set(slot, listeners); listeners.add(cb)
+    return () => {
+      listeners.delete(cb)
+      if (!listeners.size && this.changeListeners.get(slot) === listeners) { this.changeListeners.delete(slot); this.announced.delete(slot) }
+    }
+  }
   waitForProvider(timeoutMs = 20000): Promise<boolean> {
     this.timeout(timeoutMs)
     if (this.closed) return Promise.reject(new EscrowRequestError('closed', 'Escrow client closed'))
@@ -163,11 +178,14 @@ export class EscrowClient {
     this.discovered.clear()
     this.silent.clear()
     this.headProviders.clear()
+    this.changeListeners.clear()
+    this.announced.clear()
     this.transport.leave(this.room)
   }
   private forget(id: string): void {
     this.silent.delete(id)
     if (!this.discovered.delete(id)) return
+    for (const [slot, provider] of this.announced) if (provider === id) this.announced.delete(slot)
     for (const cb of this.providerListeners) cb()
     for (const request of this.pending.values()) {
       if (request.target === id) { request.target = undefined; this.dispatch(request) }
@@ -388,8 +406,10 @@ export class EscrowClient {
   }
   private dispatch(request: Pending): void {
     if (request.target || this.closed) return
-    // Prefer providers this request has not tried and that answered last, then a stable id order.
-    const rank = (id: string) => (request.tried.has(id) ? 2 : 0) + (this.silent.has(id) ? 1 : 0)
+    // Prefer providers this request has not tried, that answered last and that announced the slot's
+    // latest change, then a stable id order.
+    const announcer = this.announced.get(request.message.type === 'escrow_put' ? request.message.head.slot : request.message.slot)
+    const rank = (id: string) => (request.tried.has(id) ? 4 : 0) + (this.silent.has(id) ? 2 : 0) + (announcer === undefined || announcer === id ? 0 : 1)
     const entries = [...this.discovered].sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
     const target = request.pinnedTarget
       ? entries.find(([id]) => id === request.pinnedTarget)
@@ -448,7 +468,16 @@ export class EscrowClient {
       for (const request of this.pending.values()) this.dispatch(request)
       return
     }
-    if (!this.discovered.has(fromId) || !('id' in message)) return
+    if (!this.discovered.has(fromId)) return
+    if (message.type === 'escrow_changed') {
+      // Only watched slots are recorded, so unrelated hints cannot grow the map.
+      const listeners = this.changeListeners.get(message.slot)
+      if (!listeners) return
+      this.announced.set(message.slot, fromId)
+      for (const cb of listeners) cb(message.head)
+      return
+    }
+    if (!('id' in message)) return
     const request = this.pending.get(message.id)
     if (!request || request.target !== fromId) return
     this.silent.delete(fromId)

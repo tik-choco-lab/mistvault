@@ -13,9 +13,14 @@ export interface EscrowPut { v: 1; type: 'escrow_put'; id: string; head: EscrowH
 export interface EscrowDelete extends SignedDelete { v: 1; type: 'escrow_delete'; id: string }
 export interface EscrowDeleted { v: 1; type: 'escrow_deleted'; id: string; slot: string }
 export interface EscrowAck { v: 1; type: 'escrow_ack'; id: string; slot: string; seq: number; hash: string }
+/**
+ * Unsigned hint from a provider with the `notify` feature: the hash of a slot's new head, or null after
+ * a deletion. Fetch the head and verify it before use. Clients that do not know this type ignore it.
+ */
+export interface EscrowChanged { v: 1; type: 'escrow_changed'; slot: string; head: string | null }
 export type EscrowError = { v: 1; type: 'escrow_error'; id: string; message: string } & (
   { code: 'conflict'; head: EscrowHead | null } | { code: 'deleted'; head?: EscrowHead } | { code: Exclude<EscrowErrorCode, 'conflict' | 'deleted'> })
-export type EscrowMessage = EscrowHello | EscrowProvider | EscrowGet | EscrowHeadMessage | EscrowPut | EscrowAck | EscrowDelete | EscrowDeleted | EscrowError
+export type EscrowMessage = EscrowHello | EscrowProvider | EscrowGet | EscrowHeadMessage | EscrowPut | EscrowAck | EscrowDelete | EscrowDeleted | EscrowChanged | EscrowError
 export interface ProtocolLimits { maxBlob?: number }
 const isSlot = (value: unknown): value is string => typeof value === 'string' && SLOT_RE.test(value)
 const isHash = (value: unknown): value is string => typeof value === 'string' && HASH_RE.test(value)
@@ -28,6 +33,10 @@ function parseObject(value: unknown, limits: ProtocolLimits): EscrowMessage | nu
       (!Array.isArray(value.features) || value.features.length > 32 || !value.features.every(f => boundedText(f, 64))))) return null
     return { v: 1, type: value.type, maxBlob: value.maxBlob, version: 1,
       ...(value.features === undefined ? {} : { features: [...value.features] as string[] }) }
+  }
+  if (value.type === 'escrow_changed') {
+    return isSlot(value.slot) && (value.head === null || isHash(value.head))
+      ? { v: 1, type: value.type, slot: value.slot, head: value.head } : null
   }
   if (!boundedText(value.id, 64)) return null
   const base = { v: 1 as const, id: value.id }
