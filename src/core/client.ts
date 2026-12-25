@@ -260,10 +260,11 @@ export class EscrowClient {
   fetchLatest(app: string, roomId: string, timeoutMs = 60000): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
     return this.fetchWithKeySource(() => deriveEscrowKeys(app, roomId), timeoutMs)
   }
-  fetchLatestWithKeys(keys: EscrowKeys | Promise<EscrowKeys>, timeoutMs = 60000): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
-    return this.fetchWithKeySource(() => Promise.resolve(keys), timeoutMs, true)
+  /** With `expected`, only the head with that hash is used, from whichever provider has it; rejects if none does. */
+  fetchLatestWithKeys(keys: EscrowKeys | Promise<EscrowKeys>, timeoutMs = 60000, expected?: string): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
+    return this.fetchWithKeySource(() => Promise.resolve(keys), timeoutMs, true, expected)
   }
-  private fetchWithKeySource(source: () => Promise<EscrowKeys>, timeoutMs: number, managed = false): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
+  private fetchWithKeySource(source: () => Promise<EscrowKeys>, timeoutMs: number, managed = false, expected?: string): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
     this.timeout(timeoutMs)
     return new Promise((resolve, reject) => {
       let active = true
@@ -277,12 +278,25 @@ export class EscrowClient {
       }
       const timer = setTimeout(() => finish(new EscrowRequestError('timeout', 'Escrow restore timed out')), timeoutMs)
       this.closing.add(close)
-      void this.downloadLatest(source, deadline, () => active, managed).then(value => finish(undefined, value), finish)
+      void this.downloadLatest(source, deadline, () => active, managed, expected).then(value => finish(undefined, value), finish)
     })
   }
-  private async downloadLatest(source: () => Promise<EscrowKeys>, deadline: number, active: () => boolean, managed: boolean): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
+  /** Asks every provider, since one that was written to separately must not hide the head another still has. */
+  private async findHead(slot: string, expected: string, timeoutMs: number): Promise<EscrowHead> {
+    if (await this.waitForProvider(timeoutMs)) {
+      const found = await Promise.any([...this.discovered.keys()].map(async id => {
+        const head = await this.request({ v: 1, type: 'escrow_get', id: crypto.randomUUID(), slot }, timeoutMs, undefined, undefined, id) as EscrowHead | null
+        if (!head || await headHash(head, this.options) !== expected) throw new Error('Unexpected escrow head')
+        return head
+      })).catch(() => null)
+      if (found) return found
+    }
+    throw new Error('No provider has the expected escrow head')
+  }
+  private async downloadLatest(source: () => Promise<EscrowKeys>, deadline: number, active: () => boolean, managed: boolean, expected?: string): Promise<{ head: EscrowHead; plaintext: Uint8Array } | null> {
     const keys = await source()
-    let reported = false
+    // Another provider may still appear with the expected head, so that search is always repeated.
+    let reported = expected !== undefined
     const remaining = () => {
       if (this.closed || !active()) throw new EscrowRequestError('closed', 'Escrow restore stopped')
       const ms = deadline - Date.now()
@@ -291,7 +305,8 @@ export class EscrowClient {
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const head = await this.getHead(keys.slot, Math.min(this.options.getTimeoutMs, remaining()))
+        const wait = Math.min(this.options.getTimeoutMs, remaining())
+        const head = expected === undefined ? await this.getHead(keys.slot, wait) : await this.findHead(keys.slot, expected, wait)
         if (!head) return null
         reported = true
         if (!await verifyHead(head, { ...this.options, slot: keys.slot, writer: keys.writer })) throw new Error('Escrow head verification failed')

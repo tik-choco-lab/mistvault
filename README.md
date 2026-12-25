@@ -172,13 +172,24 @@ vault.importCode(newCode, { previous: [{ code: oldCode }] })
 
 `room` is optional and defaults to the automatic room of that code; give it if the vault used a custom room. Each app reads every listed vault once, never writes to it, and merges it through `adapter.merge`, including attachments that are missing locally. A vault counts as empty only when a provider in its room answers that it has no data. With no provider, no answer or unreadable data, the status is `error`, the app retries, and **nothing is saved to the new vault**. Until all are done, `getView().previousPending` holds the number left; do not present the data as complete or empty.
 
-The list holds up to 32 vaults, replaces the stored one and is shared by all apps on the origin in `tc-vault:previous-v1`; each app records its progress in `tc-vault:previous:<app>:v1`. Both contain vault codes. Calling `importCode` with the current code and a list updates the list, and `previous: []` gives up on vaults that can no longer be reached. An invalid list returns `false` and changes nothing. Do not list a vault that a removed device can still write to: its contents are not checked against a trusted record.
+The list holds up to 32 vaults, replaces the stored one and is shared by all apps on the origin in `tc-vault:previous-v1`; each app records its progress in `tc-vault:previous:<app>:v1`. Both contain vault codes. Calling `importCode` with the current code and a list updates the list, and `previous: []` gives up on vaults that can no longer be reached. An invalid list returns `false` and changes nothing.
+
+A removed device still knows the earlier code and can sign new contents with it. Set `sealed: true` on such a vault, and pass `checkHeads` to `createVault` to compare it with the heads that a trusted record, such as your root device, has fixed:
+
+```ts
+const vault = createVault({ adapter, transport,
+  // Resolves to [{ slot, head }]: head is the hash of the signed head, or null if the record holds none.
+  checkHeads: (room, slots) => askRoot(room, slots) })
+vault.importCode(newCode, { previous: [{ code: oldCode, sealed: true }] })
+```
+
+Here `askRoot` stands for your own request over an authenticated channel; mistvault does not verify who answers. Only contents whose head has exactly that hash are merged, for the main data and for each attachment. `null` confirms that the slot is empty, whatever providers say. A slot missing from the answer, no answer within 20 seconds, a rejected promise, no `checkHeads`, or no provider with the expected head all leave the vault unconfirmed, so saving stays paused and the app retries every minute. Call `restoreNow()` to retry at once, for example when the root device connects. `checkHeads` receives 1 to 64 slots per call and may be called again for attachments.
 
 Code helpers accept uppercase and grouped input, then return lowercase canonical base32. Invalid trailing bits are rejected. `vaultLink(url, code)` creates a device link; `revealCode()` returns the current secret only on demand.
 
 ## Controller behavior
 
-`createVault({ adapter, transport, storage?, now?, partGcGraceMs?, poll? })` returns:
+`createVault({ adapter, transport, storage?, now?, partGcGraceMs?, poll?, checkHeads? })` returns:
 
 | Method | Purpose |
 | --- | --- |

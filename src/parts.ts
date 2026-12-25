@@ -1,5 +1,6 @@
 import { derivePartKeys, PART_ID_RE, sha256 } from './core/crypto.js'
 import { DEFAULT_MAX_BLOB, headHash, verifyHead } from './core/head.js'
+import type { EscrowKeys } from './core/crypto.js'
 import type { EscrowHead } from './core/head.js'
 import type { EscrowClient } from './core/client.js'
 import { EscrowRequestError } from './core/client.js'
@@ -191,11 +192,22 @@ export async function fetchParts<S>(ctx: PartContext<S>, snapshot: S): Promise<n
   return pending
 }
 /** Copies parts of a previous vault that are still referenced and missing locally. Throws if any cannot be confirmed. */
-export async function copyParts<S>(ctx: Pick<PartContext<S>, 'adapter' | 'app' | 'code' | 'client' | 'active'>, previous: S, merged: S): Promise<void> {
+export async function copyParts<S>(ctx: Pick<PartContext<S>, 'adapter' | 'app' | 'code' | 'client' | 'active'> & {
+  /** For a sealed vault: the only heads that may be used. */
+  trusted?(slots: string[]): Promise<Map<string, string | null>>
+}, previous: S, merged: S): Promise<void> {
   const wanted = new Set(listedParts(ctx.adapter, merged).map(p => p.id))
-  await mapParts(listedParts(ctx.adapter, previous).filter(p => wanted.has(p.id)), async ({ id }) => {
-    if (!ctx.active() || await ctx.adapter.has(id)) return
-    const latest = await ctx.client.fetchLatestWithKeys(await derivePartKeys(ctx.app, ctx.code, id))
+  const missing: { id: string; keys: EscrowKeys }[] = []
+  for (const { id } of listedParts(ctx.adapter, previous)) {
+    if (!wanted.has(id) || await ctx.adapter.has(id)) continue
+    missing.push({ id, keys: await derivePartKeys(ctx.app, ctx.code, id) })
+    if (!ctx.active()) return
+  }
+  const heads = await ctx.trusted?.(missing.map(p => p.keys.slot))
+  await mapParts(missing, async ({ id, keys }) => {
+    const expected = heads?.get(keys.slot)
+    if (!ctx.active() || expected === null) return
+    const latest = await ctx.client.fetchLatestWithKeys(keys, undefined, expected)
     // The previous vault may never have stored this part, for example because it was too large.
     if (!ctx.active() || !latest) return
     if (latest.head.schema !== PART_SCHEMA) throw new Error('Unsupported part schema')

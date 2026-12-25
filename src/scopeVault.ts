@@ -11,7 +11,7 @@ import { isForeign, read, write, notifyStored, subscribeStored } from './stored.
 
 export interface ScopeConfig { mode: VaultMode; room: string; rev: number; by: string }
 type Setting = Pick<ScopeConfig, 'mode' | 'room'>
-export interface ScopeVaultOptions<S> extends VaultOptions<S> {
+export interface ScopeVaultOptions<S> extends Omit<VaultOptions<S>, 'checkHeads'> {
   app: string
   roomId: string
   nodeId: string

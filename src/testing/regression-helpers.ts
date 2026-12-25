@@ -41,7 +41,7 @@ export function harness(provider = new MemoryProvider(), storage = memoryStorage
   }
   return { adapter, provider, storage, box,
     edit(next: Data) { box.data = next; for (const cb of listeners) cb() },
-    start(transport: EscrowTransport = provider, options: Pick<VaultOptions<Data>, 'now' | 'partGcGraceMs'> = {}) {
+    start(transport: EscrowTransport = provider, options: Pick<VaultOptions<Data>, 'now' | 'partGcGraceMs' | 'checkHeads'> = {}) {
       const v = createVault({ adapter, storage, transport, ...options }); controllers.push(v); return v
     },
   }

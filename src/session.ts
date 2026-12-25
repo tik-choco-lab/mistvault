@@ -9,7 +9,8 @@ import type { VaultSettings, VaultAppState } from './settings.js'
 import type { VaultAdapter, VaultOptions, VaultView } from './controller.js'
 import { collectParts, copyParts, fetchParts, listedParts, observePartReferences, uploadParts } from './parts.js'
 import type { PartContext } from './parts.js'
-import type { PreviousVault, PreviousVaults } from './previous.js'
+import { trustedHeads } from './previous.js'
+import type { CheckHeads, PreviousVault, PreviousVaults } from './previous.js'
 
 type Timer = ReturnType<typeof setTimeout>
 /** Isolates a session's lease from late join completion in an older session. */
@@ -53,6 +54,7 @@ interface SessionOptions<S> {
   poll?: VaultOptions<S>['poll']
   /** Vaults of earlier codes. Nothing is written to the current vault until all of them are merged or confirmed empty. */
   previous?: Pick<PreviousVaults, 'pending' | 'finish'>
+  checkHeads?: CheckHeads
 }
 export function createVaultSession<S>(o: SessionOptions<S>) {
   const { adapter } = o, now = o.now ?? Date.now
@@ -225,6 +227,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   /**
    * Merges each previous vault once without writing to it. A vault counts as empty only when a provider
    * of its room says so; anything else (no provider, no answer, unreadable data) throws and is retried.
+   * For a sealed vault, whose code a removed device still knows, only the trusted record decides either.
    */
   async function importPrevious(s: Session, entries: PreviousVault[]): Promise<void> {
     const current = () => active(s) && !disposed, signal = s.lockAbort.signal
@@ -245,23 +248,29 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       const results = await Promise.allSettled(entries.map(async entry => {
         const [keys, auto] = await Promise.all([deriveEscrowKeys(o.app, entry.code), deriveAutoRoom(o.autoRoomApp, entry.code)])
         signal.throwIfAborted()
-        const client = open(entry.room ?? auto)
+        const room = entry.room ?? auto
+        const trusted = entry.sealed ? (slots: string[]) => trustedHeads(o.checkHeads, room, slots, signal) : undefined
+        const expected = (await trusted?.([keys.slot]))?.get(keys.slot)
+        if (expected === null) return { entry }
+        signal.throwIfAborted()
+        const client = open(room)
         if (!await client.waitForProvider(20000)) throw new Error('no provider found')
-        return { entry, client, latest: await client.fetchLatestWithKeys(keys) }
+        return { entry, found: { client, trusted, latest: await client.fetchLatestWithKeys(keys, undefined, expected) } }
       }))
       const failures: unknown[] = []
       for (const result of results) {
         if (!current()) return
         if (result.status === 'rejected') { failures.push(result.reason); continue }
-        const { entry, client, latest } = result.value
+        const { entry, found } = result.value
         try {
-          if (latest) {
+          if (found?.latest) {
+            const { client, trusted, latest } = found
             const remote = parseRemote(latest.plaintext, latest.head.schema)
             const merged = await mergeLocal(s, remote)
             if (!current() || !merged) return
             markDirty()
             const parts = adapter.parts
-            if (parts) await copyParts({ app: o.app, code: entry.code, client, active: current,
+            if (parts) await copyParts({ app: o.app, code: entry.code, client, trusted, active: current,
               adapter: { list: value => parts.list(value), read: id => parts.read(id), has: id => parts.has(id),
                 write: (id, bytes) => mutate(s, () => parts.write(id, bytes)) } }, remote, merged)
             if (!current()) return

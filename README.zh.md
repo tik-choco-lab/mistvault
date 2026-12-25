@@ -138,7 +138,18 @@ vault.importCode(newCode, { previous: [{ code: oldCode }] })
 
 `room` 可省略，默认使用该代码的自动房间；如果旧保管库使用自定义房间，请指定它。每个应用对列出的每个保管库只读取一次，不会写入，并通过 `adapter.merge` 合并，同时取回本地缺少的附件。只有该房间的提供者回答没有数据时，才视为空。没有提供者、没有响应或内容无法读取时，状态变为 `error` 并重试，**确认之前不会向新保管库保存任何内容**。剩余数量位于 `getView().previousPending`；该值存在期间，请勿将数据显示为空或完整。
 
-列表最多 32 项，每次传入都会替换原列表，由同一来源的所有应用通过 `tc-vault:previous-v1` 共享；各应用的进度保存在 `tc-vault:previous:<app>:v1`。两者都包含保管库代码。使用当前代码和列表调用 `importCode` 可只更新列表；传入 `previous: []` 则放弃确认已无法访问的保管库。列表无效时返回 `false`，不做任何更改。请勿列出已移除的设备仍可写入的保管库，因为其内容不会与可信记录核对。
+列表最多 32 项，每次传入都会替换原列表，由同一来源的所有应用通过 `tc-vault:previous-v1` 共享；各应用的进度保存在 `tc-vault:previous:<app>:v1`。两者都包含保管库代码。使用当前代码和列表调用 `importCode` 可只更新列表；传入 `previous: []` 则放弃确认已无法访问的保管库。列表无效时返回 `false`，不做任何更改。
+
+已移除的设备仍知道旧代码，之后还能生成签名有效的内容。请为这类保管库设置 `sealed: true`，并向 `createVault` 传入 `checkHeads`，以便与可信记录（例如 root 设备）固定的 head 核对。
+
+```ts
+const vault = createVault({ adapter, transport,
+  // 返回 [{ slot, head }]。head 是包含签名的 head 的哈希；记录中没有时为 null
+  checkHeads: (room, slots) => askRoot(room, slots) })
+vault.importCode(newCode, { previous: [{ code: oldCode, sealed: true }] })
+```
+
+`askRoot` 代表应用自己通过已认证通道发出的查询；mistvault 不验证应答者的身份。主数据和附件都只合并 head 哈希完全一致的内容。`null` 表示该 slot 确认为空，与提供者的回答无关。应答中缺少某个 slot、20 秒内没有应答、Promise 被拒绝、未提供 `checkHeads`，或没有提供者持有期望的 head 时，保管库均保持未确认状态：保存继续暂停，并每分钟重试。需要立即重试时（例如 root 设备连接后），请调用 `restoreNow()`。`checkHeads` 每次接收 1 至 64 个 slot，并可能为附件再次调用。
 
 ## 控制器
 

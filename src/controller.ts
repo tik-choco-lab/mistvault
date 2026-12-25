@@ -7,7 +7,7 @@ import { parseAppState } from './appState.js'
 import { isForeign, read } from './stored.js'
 import type { VaultParts } from './parts.js'
 import { createPreviousVaults, parsePreviousVaults } from './previous.js'
-import type { PreviousVault } from './previous.js'
+import type { CheckHeads, PreviousVault } from './previous.js'
 import { createVaultSession } from './session.js'
 
 export interface VaultAdapter<S> {
@@ -34,7 +34,7 @@ export interface ImportCodeOptions {
   /**
    * Vaults used before this code. Each app merges them once, read-only, and saves nothing until all are confirmed.
    * Replaces the stored list; an empty list gives up on vaults that cannot be reached.
-   * Omit vaults that a removed device can still write to: their heads are not checked against a trusted record.
+   * Set `sealed` on vaults that a removed device can still write to; they need `VaultOptions.checkHeads`.
    */
   previous?: readonly PreviousVault[]
 }
@@ -53,6 +53,8 @@ export interface VaultController {
 export interface VaultOptions<S> {
   adapter: VaultAdapter<S>; transport: EscrowTransport | (() => EscrowTransport)
   storage?: Storage; now?: () => number
+  /** Vouches for the heads of `sealed` previous vaults. Without it, or without its answer, they stay unconfirmed. */
+  checkHeads?: CheckHeads
   /** Minimum observed time without main references before collecting a part. Defaults to 24 hours. */
   partGcGraceMs?: number
   /** Periodic remote check. Defaults to every 60s, only while the page is visible. */
