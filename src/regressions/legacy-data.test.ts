@@ -5,6 +5,7 @@ import {
 } from '../index.js'
 import type { EscrowHead, EscrowKeys } from '../index.js'
 import { vector } from '../core/vectors.fixture.js'
+import { DEFAULT_MAX_PART_BYTES } from '../parts.js'
 import { scopeStateKey } from '../scopeKey.js'
 import { client, empty, harness } from '../testing/regression-helpers.js'
 import type { MemoryProvider } from '../testing/regression-helpers.js'
@@ -245,6 +246,22 @@ describe.each(versions)('published MistVault $version', pin => {
     expect(h.parts.has(id)).toBe(false)
     await v.saveNow()
     expect(puts(h.provider)).not.toContain(part.slot)
+    expect(h.provider.heads.get(part.slot)).toEqual(future)
+  })
+
+  it('reports an oversized part and saves the main data without replacing a future head', async () => {
+    const h = device(f, second), id = 'file-a.0'
+    const part = await derivePartKeys(app, code, id)
+    const { sig, ...fields } = second.provider.heads[part.slot]
+    const future = await signHead({ ...fields, schema: 'tc-vault/part/2' }, part)
+    h.provider.heads.set(part.slot, future)
+    const v = h.start()
+    await v.restoreNow()
+    h.edit({ ...h.box.data, files: h.box.data.files.map(file =>
+      file.id === id ? { id, size: DEFAULT_MAX_PART_BYTES + 1 } : file) })
+    await v.saveNow()
+    expect(v.getView()).toMatchObject({ lastSeq: 3, parts: { omitted: 1 }, omittedParts: [id] })
+    expect(puts(h.provider)).toEqual([slot])
     expect(h.provider.heads.get(part.slot)).toEqual(future)
   })
 

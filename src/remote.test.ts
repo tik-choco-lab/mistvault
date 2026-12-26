@@ -62,7 +62,9 @@ it('round-trips calls and views without including a code in routine view message
   expect(await remote.configure('custom', 'second-room')).toBe(true)
   await remote.enable(); await remote.disable(); await remote.setAppEnabled(false)
   await remote.saveNow(); await remote.restoreNow()
-  update({ savedAt: 200 })
+  update({ savedAt: 200, hasParts: true, omittedParts: ['dummy-id'], parts: { stored: 0, pending: 0, omitted: 1 } })
+  expect(remote.getView?.()?.parts.omitted).toBe(1)
+  expect(JSON.stringify(messages)).not.toContain('dummy-id')
   // A controller with runtime-only extra fields must not leak them onto the channel.
   update({ code, parts: { stored: 1, pending: 0, omitted: 0, code } } as Partial<VaultView>)
   expect(remote.getView?.()?.savedAt).toBe(200)

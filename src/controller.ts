@@ -26,6 +26,8 @@ export interface VaultView {
   status: 'off' | 'searching' | 'noProvider' | 'restoring' | 'saving' | 'saved' | 'restored' | 'upToDate' | 'error'
   error?: string; savedAt: number; restoredAt: number; lastSeq: number
   parts: { stored: number; pending: number; omitted: number }
+  /** IDs omitted on the last save, available locally only. Remote panels receive the count. */
+  omittedParts?: readonly string[]
   hasParts?: boolean
   /** Previous vaults this app has not merged or confirmed empty yet. While set, do not present the data as complete. */
   previousPending?: number

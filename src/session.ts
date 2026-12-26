@@ -76,6 +76,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       hasCode: !!settings.code, status, ...(error ? { error } : {}), savedAt: state.savedAt,
       restoredAt: state.restoredAt, lastSeq: state.lastSeq,
       hasParts: !!adapter.parts, parts: { stored: Object.keys(state.parts).length, pending: pendingParts, omitted: state.omitted.length },
+      ...(adapter.parts && state.omitted.length ? { omittedParts: [...state.omitted] } : {}),
       ...(previousPending ? { previousPending } : {}), ...(moved?.length ? { moved } : {}) }
   }
   const emit = () => { if (!disposed) for (const cb of listeners) { try { cb(getView()) } catch { /* Subscribers are isolated. */ } } }

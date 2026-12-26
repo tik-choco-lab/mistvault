@@ -258,3 +258,18 @@ it('subscribes and unsubscribes scope vaults on connection and refreshes on reco
   expect(panel.querySelector<HTMLInputElement>('.mv-room input')?.value).toBe('new-room')
   panel.remove(); expect(vault.unsubscribe).toHaveBeenCalledTimes(2)
 })
+
+it('warns about omitted attachments in both panels without displaying local IDs', () => {
+  const panel = document.createElement('mistvault-panel'), vault = controller()
+  const scoped = document.createElement('mistvault-scope-panel'), other = scope({ mode: 'auto', status: 'saved' })
+  panel.controller = vault; scoped.vault = other
+  panel.locale = scoped.locale = 'ja'
+  document.body.append(panel, scoped)
+  for (const [element, source] of [[panel, vault], [scoped, other]] as const) {
+    source.update({ hasParts: true, parts: { stored: 1, pending: 0, omitted: 2 }, omittedParts: ['dummy-a', 'dummy-b'] })
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('2 件')
+    expect(element.textContent).not.toContain('dummy-')
+    source.update({ parts: { stored: 3, pending: 0, omitted: 0 }, omittedParts: undefined })
+    expect(element.querySelector('[role=alert]')).toBeNull()
+  }
+})

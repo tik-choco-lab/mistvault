@@ -226,6 +226,7 @@ export class VaultPanelElement extends PanelElement<VaultView, VaultPanelControl
       n('advanced-details', 'details', { className: 'mv-disclosure' }, n('advanced-summary', 'summary', {}, t('advanced')),
         n('advanced-body', 'div', { className: 'mv-disclosure-body' }, this.rooms.render(this.dom, { locale: this.locale, mode: view.mode, room: view.room, controller,
           onInvalid: () => { this.notice = t('invalid'); this.render() } }))),
+      !!view.hasParts && view.parts.omitted > 0 && error('parts-omitted', t('partsOmitted', view.parts)),
       !!view.hasParts && n('parts', 'p', { className: 'mv-parts mv-muted' }, t('parts', view.parts)),
     ]
     const additional = [...new Set(this.extraRooms)].filter(room => room && room !== view.room)

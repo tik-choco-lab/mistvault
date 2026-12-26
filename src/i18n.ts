@@ -16,12 +16,13 @@ export const en = {
   invalidCode: 'Invalid vault code.', importError: 'Could not import this vault code.',
   savedNow: 'Saved just now', savedAgo: 'Saved {minutes} min ago', savedHoursAgo: 'Saved {hours} hr ago', savedDayAgo: 'Saved 1 day ago', savedDaysAgo: 'Saved {days} days ago',
   parts: 'Attachments: {stored} stored, {pending} pending, {omitted} omitted',
+  partsOmitted: 'Some attachments were not backed up ({omitted}). Keep the originals.',
   status_off: 'Vault is off', status_appOff: 'Backup is off for this app', status_searching: 'Searching for mistl…', status_noProvider: 'No provider found; still listening',
   status_restoring: 'Restoring…', status_saving: 'Saving…', status_saved: 'Saved', status_restored: 'Restored',
   status_upToDate: 'Up to date', status_error: 'Vault operation failed',
 } as const
-type ScopeMessage = 'scopeRoomHint' | 'extraRooms' | 'copyAll' | 'invalidRoom'
-export type VaultMessages = Record<Exclude<keyof typeof en, ScopeMessage>, string> & Partial<Record<ScopeMessage, string>>
+type OptionalMessage = 'partsOmitted' | 'scopeRoomHint' | 'extraRooms' | 'copyAll' | 'invalidRoom'
+export type VaultMessages = Record<Exclude<keyof typeof en, OptionalMessage>, string> & Partial<Record<OptionalMessage, string>>
 export const ja: VaultMessages = {
   loading: '保管庫を読み込み中…',
   title: '分散保管庫',
@@ -40,6 +41,7 @@ export const ja: VaultMessages = {
   invalidCode: '保管庫コードが無効です。', importError: '保管庫コードを読み込めませんでした。',
   savedNow: 'たった今保存', savedAgo: '{minutes} 分前に保存', savedHoursAgo: '{hours} 時間前に保存', savedDayAgo: '1 日前に保存', savedDaysAgo: '{days} 日前に保存',
   parts: '添付ファイル：保存済み {stored}、待機中 {pending}、省略 {omitted}',
+  partsOmitted: 'バックアップされなかった添付ファイルが {omitted} 件あります。元のファイルを残してください。',
   status_off: '保管庫は無効です', status_appOff: 'このアプリのバックアップは無効です', status_searching: 'mistl を検索中…', status_noProvider: 'プロバイダーが見つかりません。引き続き待機中',
   status_restoring: '復元中…', status_saving: '保存中…', status_saved: '保存しました', status_restored: '復元しました',
   status_upToDate: '最新です', status_error: '保管庫の操作に失敗しました',
@@ -62,6 +64,7 @@ export const zhCN: VaultMessages = {
   invalidCode: '保管库代码无效。', importError: '无法导入此保管库代码。',
   savedNow: '刚刚保存', savedAgo: '{minutes} 分钟前保存', savedHoursAgo: '{hours} 小时前保存', savedDayAgo: '1 天前保存', savedDaysAgo: '{days} 天前保存',
   parts: '附件：已存储 {stored}，待处理 {pending}，已省略 {omitted}',
+  partsOmitted: '有 {omitted} 个附件未备份。请保留原文件。',
   status_off: '保管库已关闭', status_appOff: '此应用的备份已关闭', status_searching: '正在查找 mistl…', status_noProvider: '未找到提供者，继续等待',
   status_restoring: '正在恢复…', status_saving: '正在保存…', status_saved: '已保存', status_restored: '已恢复',
   status_upToDate: '已是最新', status_error: '保管库操作失败',
@@ -84,6 +87,7 @@ export const zhTW: VaultMessages = {
   invalidCode: '保管庫代碼無效。', importError: '無法匯入此保管庫代碼。',
   savedNow: '剛剛儲存', savedAgo: '{minutes} 分鐘前儲存', savedHoursAgo: '{hours} 小時前儲存', savedDayAgo: '1 天前儲存', savedDaysAgo: '{days} 天前儲存',
   parts: '附件：已儲存 {stored}，待處理 {pending}，已省略 {omitted}',
+  partsOmitted: '有 {omitted} 個附件未備份。請保留原始檔案。',
   status_off: '保管庫已關閉', status_appOff: '此應用程式的備份已關閉', status_searching: '正在尋找 mistl…', status_noProvider: '未找到提供者，繼續等待',
   status_restoring: '正在還原…', status_saving: '正在儲存…', status_saved: '已儲存', status_restored: '已還原',
   status_upToDate: '已是最新', status_error: '保管庫操作失敗',

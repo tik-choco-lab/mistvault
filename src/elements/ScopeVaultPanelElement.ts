@@ -37,6 +37,8 @@ export class ScopeVaultPanelElement extends PanelElement<ScopeVaultView, ScopeVa
       n('status-actions', 'div', { className: 'mv-actions' },
         n('save', 'button', { type: 'button', disabled: busy || this.actions.has('save'), onclick: () => { void this.runAction('save', () => vault.saveNow()) } }, t('save')),
         n('restore', 'button', { type: 'button', disabled: busy || this.actions.has('restore'), onclick: () => { void this.runAction('restore', () => vault.restoreNow()) } }, t('restore')))),
+      !!view.hasParts && view.parts.omitted > 0 && n('parts-omitted', 'p', { className: 'mv-error', attrs: { role: 'alert' } },
+        vaultMessage(this.locale, 'partsOmitted', view.parts)),
       n('settings', 'div', { className: 'mv-stack' }, this.rooms.render(this.dom, { locale: this.locale, mode: view.mode, room: view.config.room,
         controller: vault, disableUnchanged: !!view.config.by, onInvalid: () => { this.notice = t('invalidRoom'); this.render() } })),
       view.mode !== 'off' && n('room', 'div', { className: 'mv-room' }, n('room-row', 'div', { className: 'mv-room-row' },
