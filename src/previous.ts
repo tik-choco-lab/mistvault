@@ -158,7 +158,8 @@ export function createPreviousVaults(app: string, storage?: Storage) {
           t.ack = { room, hash: state.lastHash }
           changed = true
         }
-        if (t.ack?.room !== room || t.ack.hash !== state.lastHash) continue
+        // Another device may advance the main head before this room accepts an omitted part.
+        if (t.ack?.room !== room) continue
         for (const p of t.parts) {
           if (p.moved || !confirmed?.has(p.id)) continue
           const part = state.parts[p.id]

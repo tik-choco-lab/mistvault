@@ -128,3 +128,35 @@ it('does not reuse moved slots from an unsealed import when the source becomes s
   expect(v.getView().previousPending).toBe(1)
   expect(v.getView().moved).toBeUndefined()
 })
+
+it('reports a retried attachment after another device advances the main head', async () => {
+  const h = harness(), bytes = utf8('dummy'), id = 'kept'
+  const source = await derivePartKeys(app, otherCode, id), destination = await derivePartKeys(app, code, id)
+  const files = [{ id, size: bytes.length }]
+  const main = await store(h.provider, { ...record('old'), files })
+  const part = await put(h.provider, source, bytes, PART_SCHEMA)
+  const check = root({ [main.slot]: await headHash(main), [part.slot]: await headHash(part) })
+  const movedMain = { room, slot: main.slot }, movedPart = { room, slot: part.slot }
+  let file: Uint8Array | null = null
+  h.adapter.parts = { list: s => s.files, read: async () => file, has: async () => !!file, write: async (_, b) => { file = b } }
+
+  h.provider.quota.add(destination.slot)
+  const v = open(h, check); await ready(v); await v.saveNow()
+  expect(v.getView().moved).toEqual([movedMain])
+  expect(h.provider.heads.has(destination.slot)).toBe(false)
+  v.dispose()
+
+  const updated = { ...record('new', 2), files }
+  const next = await put(h.provider, keys, utf8(stableStringify(updated)))
+  const retry = h.start(); await ready(retry); await retry.saveNow()
+  expect(h.box.data).toEqual(updated)
+  expect(retry.getView().parts.omitted).toBe(1)
+  expect(retry.getView().moved).toEqual([movedMain])
+  h.provider.quota.delete(destination.slot)
+  await retry.saveNow()
+  expect(h.provider.heads.has(destination.slot)).toBe(true)
+  expect(h.provider.heads.get(keys.slot)).toEqual(next)
+  expect(retry.getView().moved).toEqual([movedMain, movedPart])
+  retry.dispose()
+  expect(h.start().getView().moved).toEqual([movedMain, movedPart])
+}, 15000)
