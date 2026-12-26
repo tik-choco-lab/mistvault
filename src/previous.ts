@@ -1,6 +1,9 @@
 import { parseVaultCode } from './code.js'
-import { HASH_RE } from './core/head.js'
+import { PART_ID_RE } from './core/crypto.js'
+import type { VaultAppState } from './appState.js'
+import { HASH_RE, SLOT_RE } from './core/head.js'
 import { isRecord } from './core/parse.js'
+import type { VaultSettings } from './settings.js'
 import { validVaultRoom } from './settings.js'
 import { isForeign, read, write } from './stored.js'
 
@@ -22,6 +25,8 @@ export const MAX_PREVIOUS_VAULTS = 32
 export const previousDoneKey = (app: string): string => 'tc-vault:previous:' + app + ':v1'
 
 const id = (entry: PreviousVault) => entry.code + '\n' + (entry.room ?? '')
+// An earlier unsealed import cannot vouch for slots once the source is sealed.
+const sourceId = (entry: PreviousVault) => id(entry) + (entry.sealed ? '\nsealed' : '')
 /** Returns null for an invalid list. Repeated entries and the current code are dropped. */
 export function parsePreviousVaults(input: unknown, current: string): PreviousVault[] | null {
   if (!Array.isArray(input)) return null
@@ -65,22 +70,60 @@ export async function trustedHeads(check: CheckHeads | undefined, room: string, 
   return known
 }
 
+/** A source slot whose contents have been saved in the current vault. */
+export interface MovedSlot { room: string; slot: string }
+export interface PreviousPart { id: string; slot: string; hash: string; moved?: boolean }
+interface Transfer extends MovedSlot {
+  source: string
+  /** Acknowledged main head. Also gates later retries of omitted parts. */
+  ack?: { room: string; hash: string }
+  parts: PreviousPart[]
+}
+// The empty room denotes the automatic destination for this code, even before key derivation.
+type Destination = Pick<VaultSettings, 'code' | 'room'>
+interface Progress { done: string[]; transfers: Transfer[] }
+function validTransfer(t: unknown): t is Transfer {
+  return isRecord(t) && typeof t.source === 'string' && typeof t.room === 'string' && validVaultRoom(t.room) &&
+    typeof t.slot === 'string' && SLOT_RE.test(t.slot) &&
+    (t.ack === undefined || isRecord(t.ack) && typeof t.ack.room === 'string' &&
+      (t.ack.room === '' || validVaultRoom(t.ack.room)) && typeof t.ack.hash === 'string' && HASH_RE.test(t.ack.hash)) &&
+    Array.isArray(t.parts) && t.parts.every(p => isRecord(p) && typeof p.id === 'string' && PART_ID_RE.test(p.id) &&
+      typeof p.slot === 'string' && SLOT_RE.test(p.slot) && typeof p.hash === 'string' && HASH_RE.test(p.hash) &&
+      (p.moved === undefined || typeof p.moved === 'boolean'))
+}
+
 /**
  * Previous vaults that this app still has to merge. Both records name the current code, so switching
  * codes, even from a version that does not know them, makes them inapplicable. Memory covers missing storage.
  */
 export function createPreviousVaults(app: string, storage?: Storage) {
   let remembered: { code: string; previous: PreviousVault[] } | undefined
-  const finished = new Set<string>()
+  const key = previousDoneKey(app)
+  let fallback: { code: string; progress: Progress } | undefined
   const list = (code: string): PreviousVault[] => {
     const raw = read(PREVIOUS_KEY, storage)
     if (isRecord(raw) && raw.v === 1 && raw.code === code) return parsePreviousVaults(raw.previous, code) ?? []
     return remembered?.code === code ? remembered.previous : []
   }
-  const stored = (code: string): string[] => {
-    const raw = read(previousDoneKey(app), storage)
-    return isRecord(raw) && raw.v === 1 && raw.code === code && Array.isArray(raw.done)
-      ? raw.done.filter((x): x is string => typeof x === 'string') : []
+  const stored = (code: string): Progress => {
+    if (fallback?.code === code) return fallback.progress
+    const raw = read(key, storage)
+    if (!isRecord(raw) || raw.v !== 1 || raw.code !== code || !Array.isArray(raw.done)) return { done: [], transfers: [] }
+    return { done: raw.done.filter((x): x is string => typeof x === 'string'),
+      transfers: Array.isArray(raw.transfers) ? raw.transfers.filter(validTransfer) : [] }
+  }
+  const save = (code: string, progress: Progress) => {
+    fallback = { code, progress }
+    if (!storage || isForeign(read(key, storage))) return
+    try {
+      storage.setItem(key, JSON.stringify({ v: 1, code, ...progress }))
+      fallback = undefined
+    } catch { /* Keep progress in memory when storage is unavailable. */ }
+  }
+  const activeTransfers = (code: string, progress: Progress) => {
+    if (!progress.transfers.length) return []
+    const known = new Set(list(code).map(sourceId))
+    return progress.transfers.filter(t => known.has(t.source))
   }
   return {
     /** Shared by every app on this origin. False if a newer version owns the record. */
@@ -92,14 +135,47 @@ export function createPreviousVaults(app: string, storage?: Storage) {
     pending(code: string): PreviousVault[] {
       const entries = code ? list(code) : []
       if (!entries.length) return entries
-      const done = new Set(stored(code))
-      return entries.filter(entry => !done.has(id(entry)) && !finished.has(code + '\n' + id(entry)))
+      const done = new Set(stored(code).done)
+      return entries.filter(entry => !done.has(sourceId(entry)))
     },
-    finish(code: string, entry: PreviousVault): void {
-      finished.add(code + '\n' + id(entry))
-      const known = new Set(list(code).map(id))
-      const done = new Set([...stored(code), id(entry)].filter(x => known.has(x)))
-      write(previousDoneKey(app), { v: 1, code, done: [...done] }, storage)
+    finish(code: string, entry: PreviousVault, transfer?: MovedSlot & { parts: PreviousPart[] }): void {
+      const progress = stored(code), source = sourceId(entry)
+      const known = new Set(list(code).map(sourceId))
+      if (!known.has(source)) return
+      progress.done = [...new Set([...progress.done, source].filter(x => known.has(x)))]
+      progress.transfers = progress.transfers.filter(t => known.has(t.source) && t.source !== source)
+      if (transfer) progress.transfers.push({ source, ...transfer })
+      // Store the candidate slots atomically with the mark that prevents another import.
+      save(code, progress)
+    },
+    acknowledge({ code, room }: Destination, state: VaultAppState, confirmed: Set<string> | undefined, main: boolean): void {
+      if (!state.lastHash) return
+      const progress = stored(code)
+      let changed = false
+      for (const t of activeTransfers(code, progress)) {
+        if (main && (t.ack?.room !== room || t.parts.some(p => !p.moved))) {
+          if (t.ack?.room !== room) for (const p of t.parts) delete p.moved
+          t.ack = { room, hash: state.lastHash }
+          changed = true
+        }
+        if (t.ack?.room !== room || t.ack.hash !== state.lastHash) continue
+        for (const p of t.parts) {
+          if (p.moved || !confirmed?.has(p.id)) continue
+          const part = state.parts[p.id]
+          if (part?.headHash && part.hash === p.hash) { p.moved = true; changed = true }
+        }
+      }
+      if (changed) save(code, progress)
+    },
+    moved({ code, room }: Destination): MovedSlot[] {
+      const slots = new Map<string, MovedSlot>()
+      if (code) for (const t of activeTransfers(code, stored(code))) {
+        if (t.ack?.room !== room) continue
+        const add = (slot: string) => slots.set(t.room + '\n' + slot, { room: t.room, slot })
+        add(t.slot)
+        for (const part of t.parts) if (part.moved) add(part.slot)
+      }
+      return [...slots.values()]
     },
   }
 }

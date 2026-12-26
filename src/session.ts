@@ -53,7 +53,7 @@ interface SessionOptions<S> {
   now?: () => number; partGcGraceMs?: number
   poll?: VaultOptions<S>['poll']
   /** Vaults of earlier codes. Nothing is written to the current vault until all of them are merged or confirmed empty. */
-  previous?: Pick<PreviousVaults, 'pending' | 'finish'>
+  previous?: Pick<PreviousVaults, 'pending' | 'finish' | 'acknowledge' | 'moved'>
   checkHeads?: CheckHeads
 }
 export function createVaultSession<S>(o: SessionOptions<S>) {
@@ -68,12 +68,16 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
   let status: VaultView['status'] = 'off', error: string | undefined, pendingParts = 0
   const listeners = new Set<(view: VaultView) => void>()
   const unmerged = (code: string) => o.previous?.pending(code) ?? []
-  const getView = (): VaultView => { const previousPending = unmerged(settings.code).length; return { mode: settings.mode, appEnabled: state.enabled,
-    room: settings.mode === 'auto' ? autoRoom : settings.mode === 'custom' ? settings.room : '', autoRoom,
-    hasCode: !!settings.code, status, ...(error ? { error } : {}), savedAt: state.savedAt,
-    restoredAt: state.restoredAt, lastSeq: state.lastSeq,
-    hasParts: !!adapter.parts, parts: { stored: Object.keys(state.parts).length, pending: pendingParts, omitted: state.omitted.length },
-    ...(previousPending ? { previousPending } : {}) } }
+  const getView = (): VaultView => {
+    const previousPending = unmerged(settings.code).length
+    const moved = settings.mode === 'off' ? undefined : o.previous?.moved(settings)
+    return { mode: settings.mode, appEnabled: state.enabled,
+      room: settings.mode === 'auto' ? autoRoom : settings.mode === 'custom' ? settings.room : '', autoRoom,
+      hasCode: !!settings.code, status, ...(error ? { error } : {}), savedAt: state.savedAt,
+      restoredAt: state.restoredAt, lastSeq: state.lastSeq,
+      hasParts: !!adapter.parts, parts: { stored: Object.keys(state.parts).length, pending: pendingParts, omitted: state.omitted.length },
+      ...(previousPending ? { previousPending } : {}), ...(moved?.length ? { moved } : {}) }
+  }
   const emit = () => { if (!disposed) for (const cb of listeners) { try { cb(getView()) } catch { /* Subscribers are isolated. */ } } }
   const update = (next: VaultView['status'], message?: string) => { status = next; error = message; emit() }
   const active = (s: Session) => session === s
@@ -270,12 +274,12 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
             if (!current() || !merged) return
             markDirty()
             const parts = adapter.parts
-            if (parts) await copyParts({ app: o.app, code: entry.code, client, trusted, active: current,
+            const confirmed = parts ? await copyParts({ app: o.app, code: entry.code, client, trusted, active: current,
               adapter: { list: value => parts.list(value), read: id => parts.read(id), has: id => parts.has(id),
-                write: (id, bytes) => mutate(s, () => parts.write(id, bytes)) } }, remote, merged)
+                write: (id, bytes) => mutate(s, () => parts.write(id, bytes)) } }, remote, merged) : []
             if (!current()) return
-          }
-          o.previous!.finish(s.code, entry)
+            o.previous!.finish(s.code, entry, { room: client.room, slot: latest.head.slot, parts: confirmed })
+          } else o.previous!.finish(s.code, entry)
         } catch (e) { failures.push(e) }
       }
       if (failures.length && current()) {
@@ -354,7 +358,10 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
       ctx.adapter = { list: value => parts.list(value), read: id => parts.read(id), has: id => parts.has(id),
         write: (id, bytes) => mutate(s, () => parts.write(id, bytes)), maxBytes: parts.maxBytes, immutable: parts.immutable }
       pendingParts = listedParts(adapter.parts, snapshot).length; emit()
+      if (o.previous && canWrite(s)) ctx.confirmed = new Set()
       const remaining = await fetchParts(ctx, snapshot)
+      // Restore can repair a previously omitted part without another main PUT.
+      if (current() && ctx.confirmed?.size) o.previous?.acknowledge(settings, state, ctx.confirmed, false)
       if (current()) { pendingParts = remaining; emit() }
     }
     if (!current()) return
@@ -421,11 +428,13 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
     clearWrites(s)
     s.saving = true
     const previousStatus = status
+    const confirmed = o.previous && adapter.parts ? new Set<string>() : undefined
     try {
     if (!state.dirty) {
       if (adapter.parts) {
         const snapshot = await (captured ? captured.snapshot : adapter.snapshot())
-        if (current()) await uploadParts(partContext(s), snapshot)
+        if (current()) await uploadParts({ ...partContext(s), confirmed }, snapshot)
+        if (current() && confirmed?.size) { o.previous?.acknowledge(settings, state, confirmed, false); emit() }
       }
       return
     }
@@ -448,7 +457,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
         if (adapter.parts) observePartReferences(partContext(s), snapshot, result.head)
         // A delayed deletion may land while the main PUT is in flight.
         // The pre-PUT upload already advanced any generation being collected.
-        if (adapter.parts) await uploadParts({ ...partContext(s), collecting: undefined }, snapshot)
+        if (adapter.parts) await uploadParts({ ...partContext(s), collecting: undefined, confirmed }, snapshot)
         if (!current()) return
         const after = captured ? snapshot : await adapter.snapshot()
         if (!current()) return
@@ -456,6 +465,7 @@ export function createVaultSession<S>(o: SessionOptions<S>) {
         state.lastSeq = result.seq; state.lastHash = result.hash; state.savedAt = now()
         state.dirty = revision !== atRevision || edits.version !== (state.editVersion ?? 0) || edits.token !== state.editToken ||
           stableStringify(after) !== stableStringify(snapshot)
+        o.previous?.acknowledge(settings, state, confirmed, true)
         persist(edits); update('saved'); s.saving = false; gc(s, snapshot, result.head)
         if (state.dirty) schedule(s)
         return

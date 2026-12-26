@@ -1,4 +1,6 @@
 import type { ImportCodeOptions, VaultController, VaultView } from './controller.js'
+import { SLOT_RE } from './core/head.js'
+import { validVaultRoom } from './settings.js'
 import type { VaultMode } from './settings.js'
 
 export type MaybePromise<T> = T | Promise<T>
@@ -38,10 +40,19 @@ function publicView(value: unknown): VaultView | undefined {
     !number(parts.stored) || !number(parts.pending) || !number(parts.omitted) ||
     hasParts !== undefined && typeof hasParts !== 'boolean' ||
     previousPending !== undefined && !number(previousPending)) return
+  const moved = []
+  if (value.moved !== undefined) {
+    if (!Array.isArray(value.moved)) return
+    for (const item of value.moved) {
+      if (!record(item) || typeof item.room !== 'string' || !validVaultRoom(item.room) ||
+        typeof item.slot !== 'string' || !SLOT_RE.test(item.slot)) return
+      moved.push({ room: item.room, slot: item.slot })
+    }
+  }
   return { mode: m, appEnabled, room, autoRoom, hasCode, status: s, savedAt, restoredAt, lastSeq,
     parts: { stored: parts.stored, pending: parts.pending, omitted: parts.omitted },
     ...(error !== undefined ? { error } : {}), ...(hasParts !== undefined ? { hasParts } : {}),
-    ...(previousPending !== undefined ? { previousPending } : {}) }
+    ...(previousPending !== undefined ? { previousPending } : {}), ...(moved.length ? { moved } : {}) }
 }
 
 function invoke(controller: VaultController, method: string, args: unknown[]): unknown {

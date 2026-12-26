@@ -91,6 +91,8 @@ it('confirms an empty sealed vault from null alone, whatever providers hold', as
   const v = open(h, root({})); await ready(v)
   expect(h.box.data).toEqual(empty()); expect(v.getView().previousPending).toBeUndefined()
   expect(h.provider.join).not.toHaveBeenCalledWith(room)
+  await v.saveNow()
+  expect(v.getView().moved).toBeUndefined()
 })
 
 it('checks attachments of a sealed vault too', async () => {
@@ -103,8 +105,10 @@ it('checks attachments of a sealed vault too', async () => {
   const check = root({ [main.slot]: await headHash(main), [kept.slot]: await headHash(fixed) })
   const v = open(h, check); await failed(v)
   expect(v.getView().previousPending).toBe(1); expect(files.size).toBe(0); expect(h.provider.heads.has(keys.slot)).toBe(false)
+  expect(v.getView().moved).toBeUndefined()
   expect(check).toHaveBeenCalledWith(room, [kept.slot, unknown.slot])
   h.provider.heads.set(kept.slot, fixed); await v.saveNow()
+  expect(v.getView().moved).toEqual([{ room, slot: main.slot }, { room, slot: kept.slot }])
   expect([...files]).toEqual([['kept', bytes]]); expect(v.getView().previousPending).toBeUndefined()
 }, 20000)
 
@@ -113,4 +117,14 @@ it('keeps the mark across restarts and repeated entries, and rejects a malformed
   expect(h.start().importCode(code, { previous: [{ code: otherCode, sealed: 'yes' as never }] })).toBe(false)
   const v = open(h, undefined, [...previous, { code: otherCode, sealed: false }]); await unconfirmed(h, v); v.dispose()
   await unconfirmed(h, h.start())
+})
+
+it('does not reuse moved slots from an unsealed import when the source becomes sealed', async () => {
+  const h = harness(); await store(h.provider, record('old'))
+  const v = open(h, undefined, [{ code: otherCode }]); await ready(v); await v.saveNow()
+  expect(v.getView().moved).toEqual([{ room, slot: oldKeys.slot }])
+  v.importCode(code, { previous })
+  await failed(v)
+  expect(v.getView().previousPending).toBe(1)
+  expect(v.getView().moved).toBeUndefined()
 })

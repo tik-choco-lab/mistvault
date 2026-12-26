@@ -7,7 +7,7 @@ import { parseAppState } from './appState.js'
 import { isForeign, read } from './stored.js'
 import type { VaultParts } from './parts.js'
 import { createPreviousVaults, parsePreviousVaults } from './previous.js'
-import type { CheckHeads, PreviousVault } from './previous.js'
+import type { CheckHeads, MovedSlot, PreviousVault } from './previous.js'
 import { createVaultSession } from './session.js'
 
 export interface VaultAdapter<S> {
@@ -29,6 +29,8 @@ export interface VaultView {
   hasParts?: boolean
   /** Previous vaults this app has not merged or confirmed empty yet. While set, do not present the data as complete. */
   previousPending?: number
+  /** Source slots saved in the current vault, for reporting moved to root. May repeat across views and restarts. */
+  moved?: MovedSlot[]
 }
 export interface ImportCodeOptions {
   /**

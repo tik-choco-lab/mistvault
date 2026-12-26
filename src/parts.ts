@@ -4,6 +4,7 @@ import type { EscrowKeys } from './core/crypto.js'
 import type { EscrowHead } from './core/head.js'
 import type { EscrowClient } from './core/client.js'
 import { EscrowRequestError } from './core/client.js'
+import type { PreviousPart } from './previous.js'
 import type { VaultAppState } from './settings.js'
 
 export interface VaultParts<S> {
@@ -42,6 +43,8 @@ export interface PartContext<S> {
   adapter: VaultParts<S>; app: string; code: string; client: EscrowClient; state: VaultAppState
   active(): boolean; persist(): void
   collecting?: Set<string>
+  /** Uploads acknowledged or verified against the current provider during this pass. */
+  confirmed?: Set<string>
   canUpload?(): boolean
   canCollect?(): boolean
   now?(): number
@@ -94,7 +97,7 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
     const max = adapter.maxBytes ?? DEFAULT_MAX_PART_BYTES
     if (size > max) { omitted.add(id); return }
     // Anything short of an exact match falls through to the full check and repair below.
-    if (adapter.immutable && await isRecordedHead(ctx, id)) return
+    if (adapter.immutable && await isRecordedHead(ctx, id)) { ctx.confirmed?.add(id); return }
     if (!ctx.active()) return
     const bytes = await adapter.read(id)
     if (!ctx.active()) return
@@ -112,12 +115,12 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
       const tracked = state.parts[id]
       if (head && tracked?.hash === hash && tracked.seq === head.seq && !ctx.collecting?.has(id)) {
         const generation = await headHash(head)
-        if (tracked.headHash === generation) return
+        if (tracked.headHash === generation) { ctx.confirmed?.add(id); return }
         if (!tracked.headHash) {
           const latest = await client.fetchLatestWithKeys(keys)
           if (!ctx.active()) return
           if (latest && await headHash(latest.head) === generation && await sha256(latest.plaintext) === hash) {
-            state.parts = { ...state.parts, [id]: { ...tracked, headHash: generation } }; ctx.persist(); return
+            state.parts = { ...state.parts, [id]: { ...tracked, headHash: generation } }; ctx.confirmed?.add(id); ctx.persist(); return
           }
         }
       }
@@ -128,7 +131,7 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
       if (!ctx.active()) return
       if (result.type === 'ack') {
         state.parts = { ...state.parts, [id]: { seq: result.seq, hash, headHash: result.hash } }
-        delete state.pendingDeletes?.[id]; ctx.persist(); return
+        delete state.pendingDeletes?.[id]; ctx.confirmed?.add(id); ctx.persist(); return
       }
       if (result.type === 'error') {
         if (result.code === 'deleted') invalidatePart(ctx, id)
@@ -142,7 +145,7 @@ async function uploadListedParts<S>(ctx: PartContext<S>, parts: { id: string; si
           if (retry.type === 'error' && retry.code === 'not_writer') throw new EscrowRequestError(retry.code, retry.message)
           if (retry.type === 'ack') {
             state.parts = { ...state.parts, [id]: { seq: retry.seq, hash, headHash: retry.hash } }
-            delete state.pendingDeletes?.[id]; ctx.persist(); return
+            delete state.pendingDeletes?.[id]; ctx.confirmed?.add(id); ctx.persist(); return
           }
         }
         throw new EscrowRequestError(result.code, result.code + ': ' + result.message)
@@ -195,24 +198,28 @@ export async function fetchParts<S>(ctx: PartContext<S>, snapshot: S): Promise<n
 export async function copyParts<S>(ctx: Pick<PartContext<S>, 'adapter' | 'app' | 'code' | 'client' | 'active'> & {
   /** For a sealed vault: the only heads that may be used. */
   trusted?(slots: string[]): Promise<Map<string, string | null>>
-}, previous: S, merged: S): Promise<void> {
+}, previous: S, merged: S): Promise<PreviousPart[]> {
+  const confirmed: PreviousPart[] = []
   const wanted = new Set(listedParts(ctx.adapter, merged).map(p => p.id))
-  const missing: { id: string; keys: EscrowKeys }[] = []
+  const candidates: { id: string; keys: EscrowKeys }[] = []
   for (const { id } of listedParts(ctx.adapter, previous)) {
-    if (!wanted.has(id) || await ctx.adapter.has(id)) continue
-    missing.push({ id, keys: await derivePartKeys(ctx.app, ctx.code, id) })
-    if (!ctx.active()) return
+    if (!wanted.has(id)) continue
+    candidates.push({ id, keys: await derivePartKeys(ctx.app, ctx.code, id) })
+    if (!ctx.active()) return []
   }
-  const heads = await ctx.trusted?.(missing.map(p => p.keys.slot))
-  await mapParts(missing, async ({ id, keys }) => {
+  const heads = await ctx.trusted?.(candidates.map(p => p.keys.slot))
+  await mapParts(candidates, async ({ id, keys }) => {
     const expected = heads?.get(keys.slot)
     if (!ctx.active() || expected === null) return
     const latest = await ctx.client.fetchLatestWithKeys(keys, undefined, expected)
     // The previous vault may never have stored this part, for example because it was too large.
     if (!ctx.active() || !latest) return
     if (latest.head.schema !== PART_SCHEMA) throw new Error('Unsupported part schema')
-    await ctx.adapter.write(id, latest.plaintext)
+    // An earlier attempt may already have copied this part. Never replace local bytes.
+    if (!await ctx.adapter.has(id)) await ctx.adapter.write(id, latest.plaintext)
+    confirmed.push({ id, slot: keys.slot, hash: await sha256(latest.plaintext) })
   })
+  return confirmed
 }
 /** Validate the exact part generation, then re-check the main head immediately before deletion. */
 export async function collectParts<S>(ctx: PartContext<S>, snapshot: S, main: EscrowHead): Promise<void> {
