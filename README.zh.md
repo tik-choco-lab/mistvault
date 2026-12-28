@@ -167,6 +167,8 @@ vault.importCode(newCode, { previous: [{ code: oldCode, sealed: true }] })
 
 未启用时不创建节点。启动后最多等待提供者 20 秒，超时后继续监听。首次成功尝试恢复前不会上传。变更后静默 8 秒保存，连续变更最多延迟 60 秒。页面隐藏或离开时尽力刷新。冲突会触发获取、合并和重试，最多尝试 3 次；错误显示在状态中，并在 60 秒后、下一次变更或手动操作时重试。
 
+附件和主快照的保存请求逐个发送。提供者返回 `busy` 时，会依次间隔 250 ms、500 ms，之后每隔 1 秒重发相同内容；持续约 1 分钟才视为失败。排队和等待 `busy` 的时间不计入每个请求 45 秒的限制。向 `EscrowClient` 的保存传入 `timeoutMs` 时，该值是包含等待时间在内的总上限。
+
 可用时通过 `navigator.locks` 为每个应用保留一个写入标签页。其他标签页收到本地保存通知后恢复，默认在可见时每 60 秒检查远程头。锁交接后也先恢复再写入。不支持锁时通过协议的比较交换和合并处理并发。浏览器关闭可能中断刷新，因此应用仍需自行持久化本地数据。localStorage 不可用或已满时，当前控制器仍保留内存设置，但无法跨刷新保留或跨标签页共享。
 
 `createVault`、`createScopeVault` 和 `createScopeVaultManager` 的选项（`VaultOptions`、`ScopeVaultOptions`、`ScopeVaultManagerOptions`）均可指定 `poll?: { intervalMs?: number; whenHidden?: boolean }`。默认仅在页面可见时每 60000 毫秒检查一次。小于 1000 的正有限值会调整为 1000，无效值使用 60000。对于 Chrome MV3 离屏文档等场景，设置 `poll: { whenHidden: true }` 可在页面隐藏时继续轮询和重连。

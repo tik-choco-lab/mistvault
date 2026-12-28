@@ -5,6 +5,11 @@ import type { EscrowHead } from './head.js'
 import { encodeEscrowMessage, parseEscrowMessage } from './protocol.js'
 import type { EscrowAck, EscrowDelete, EscrowErrorCode, EscrowGet, EscrowMessage, EscrowPut } from './protocol.js'
 
+/** Pauses before a PUT refused with `busy` is sent again; the last one repeats. */
+const BUSY_RETRY_MS = [250, 500, 1000]
+/** No further attempt starts this long after the first one. */
+const BUSY_LIMIT_MS = 60000
+
 export type Unsubscribe = () => void
 export interface EscrowTransport {
   join(room: string): Promise<void>
@@ -42,6 +47,7 @@ export interface CheckpointOptions {
   parent: string | null
   seq: number
   comp?: 'gzip' | 'none'
+  /** Limits the whole save. The default limit leaves out time spent waiting for earlier saves or a busy provider. */
   timeoutMs?: number
   signal?: AbortSignal
 }
@@ -75,6 +81,8 @@ export class EscrowClient {
   private readonly deleting = new Set<string>()
   private readonly pending = new Map<string, Pending>()
   private readonly subscriptions: Unsubscribe[] = []
+  // Providers such as mistl take one PUT per peer at a time, so saves send theirs in turn.
+  private putTurn: Promise<void> = Promise.resolve()
   private joining: Promise<void> | null = null
   private joined = false
   private closed = false
@@ -369,10 +377,16 @@ export class EscrowClient {
     if (this.closed || options.signal?.aborted) return { type: 'error', code: this.closed ? 'closed' : 'timeout', message: 'Escrow save cancelled' }
     const ms = options.timeoutMs ?? this.options.putTimeoutMs
     this.timeout(ms)
-    const abort = new AbortController(), end = Date.now() + ms
+    const abort = new AbortController()
+    let end = 0, timer: ReturnType<typeof setTimeout> | undefined
     const cancel = () => abort.abort(new EscrowRequestError('timeout', 'Escrow save cancelled'))
     const close = () => abort.abort(new EscrowRequestError('closed', 'Escrow client closed'))
-    const timer = setTimeout(() => abort.abort(new EscrowRequestError('timeout', 'Escrow save timed out')), ms)
+    const limit = (left: number) => {
+      clearTimeout(timer); end = Date.now() + left
+      timer = setTimeout(() => abort.abort(new EscrowRequestError('timeout', 'Escrow save timed out')), left)
+    }
+    const pause = () => { if (options.timeoutMs === undefined) { clearTimeout(timer); end = Infinity } }
+    limit(ms)
     this.closing.add(close); options.signal?.addEventListener('abort', cancel, { once: true })
     if (this.closed) close()
     else if (options.signal?.aborted) cancel()
@@ -400,7 +414,24 @@ export class EscrowClient {
       if (!this.options.canPut()) return { type: 'error', code: 'not_writer', message: 'Writer election changed' }
       const cid = await wait(this.transport.storageAdd('tc-escrow.bin', blob))
       const head = await wait(buildHead(keys, { ...fields, cid }, this.options))
-      return await wait(this.put(head, Math.max(1, end - Date.now()), abort.signal))
+      const left = Math.max(1, end - Date.now()), previous = this.putTurn
+      let release!: () => void
+      this.putTurn = new Promise<void>(resolve => { release = resolve })
+      try {
+        pause()
+        await wait(previous)
+        const started = Date.now()
+        // The same head is sent again, so an earlier attempt that was stored after all is simply acknowledged.
+        for (let attempt = 0; ; attempt++) {
+          if (options.timeoutMs === undefined) limit(left)
+          const result = await wait(this.put(head, Math.max(1, end - Date.now()), abort.signal))
+          if (result.type !== 'error' || result.code !== 'busy') return result
+          const delay = BUSY_RETRY_MS[Math.min(attempt, BUSY_RETRY_MS.length - 1)]
+          if (Date.now() - started >= BUSY_LIMIT_MS || options.timeoutMs !== undefined && Date.now() + delay >= end) return result
+          pause()
+          await wait(new Promise<void>(resolve => setTimeout(resolve, delay)))
+        }
+      } finally { void previous.then(release) }
     } catch (error) {
       if (error instanceof EscrowRequestError) return { type: 'error', code: error.code, message: error.message }
       throw error
